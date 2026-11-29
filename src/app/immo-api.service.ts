@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { API_BASE_URL } from './api.config';
 import {
   AppState,
   ExpenseAttachment,
@@ -32,15 +33,11 @@ type PropertyInput = Omit<PropertyUnit, 'id' | 'createdAt' | 'tenantId'>;
 @Injectable({ providedIn: 'root' })
 export class ImmoApiService {
   private readonly http = inject(HttpClient);
-  // private readonly baseUrl = 'http://localhost:8093/api';
-  private readonly baseUrl = 'https://www.togohabitat.com/api'
+  private readonly baseUrl = API_BASE_URL;
+  //private readonly baseUrl = 'https://www.togohabitat.com/api'
 
   getState() {
     return this.http.get<AppState>(`${this.baseUrl}/app-state`);
-  }
-
-  login(email: string, password: string) {
-    return this.http.post<User>(`${this.baseUrl}/auth/login`, { email, password });
   }
 
   register(input: RegisterInput) {

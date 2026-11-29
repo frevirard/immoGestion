@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { App } from './app';
+import { AuthSessionService } from './auth-session.service';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -7,6 +9,17 @@ describe('App', () => {
 
     await TestBed.configureTestingModule({
       imports: [App],
+      providers: [
+        provideHttpClient(),
+        {
+          provide: AuthSessionService,
+          useValue: {
+            restoreSession: () => Promise.resolve(null),
+            login: () => Promise.reject(new Error('Non utilisé dans ce test.')),
+            logout: () => Promise.resolve(),
+          },
+        },
+      ],
     }).compileComponents();
   });
 

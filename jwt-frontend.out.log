@@ -1,0 +1,18 @@
+
+> immo-parc@0.0.0 start
+> ng serve --host 127.0.0.1
+
+> Building...
+√ Building...
+Initial chunk files | Names         | Raw size
+main.js             | main          |  1.18 MB | 
+styles.css          | styles        | 28.42 kB | 
+
+                    | Initial total |  1.21 MB
+
+Application bundle generation complete. [8.713 seconds] - 2026-08-19T20:51:28.840Z
+
+Watch mode enabled. Watching for file changes...
+NOTE: Raw file sizes do not reflect development server per-request transformations.
+  ➜  Local:   http://127.0.0.1:4200/
+  ➜  press h + enter to show help

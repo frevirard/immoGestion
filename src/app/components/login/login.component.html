@@ -87,9 +87,13 @@
       </form>
     } @else {
       <form class="form-grid register-grid auth-form" [formGroup]="registerForm" (ngSubmit)="register()">
-        <label class="full-span">
+        <label>
           Nom d’utilisateur
           <input formControlName="username" placeholder="ex : casa_bella225" />
+        </label>
+        <label>
+          Email
+          <input type="email" formControlName="email" placeholder="email@example.com" />
         </label>
         <label>
           Nom
@@ -104,17 +108,35 @@
           <input formControlName="phone" placeholder="+228 ..." />
         </label>
         <label>
-          Email
-          <input type="email" formControlName="email" placeholder="email@example.com" />
-        </label>
-        <label>
           Date de naissance
           <input type="date" formControlName="birthDate" />
         </label>
         <label>
           Mot de passe
-          <input type="password" formControlName="password" placeholder="6 caractères minimum" />
+          <input
+            type="password"
+            formControlName="password"
+            placeholder="6 caractères minimum"
+            autocomplete="new-password"
+          />
         </label>
+        <label>
+          Confirmer le mot de passe
+          <input
+            type="password"
+            formControlName="confirmPassword"
+            placeholder="Saisis à nouveau le mot de passe"
+            autocomplete="new-password"
+          />
+        </label>
+
+        @if (
+          registerForm.hasError('passwordsMismatch') &&
+          registerForm.controls.confirmPassword.touched &&
+          !registerError()
+        ) {
+          <p class="form-error full-span">Les deux mots de passe ne correspondent pas.</p>
+        }
 
         @if (registerError()) {
           <p class="form-error full-span">{{ registerError() }}</p>

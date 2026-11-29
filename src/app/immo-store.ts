@@ -1,5 +1,7 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
+import { AuthSessionService } from './auth-session.service';
+import { AuthTokenStore } from './auth-token.store';
 import { ImmoApiService } from './immo-api.service';
 import {
   AgentRentSummary,
@@ -31,7 +33,6 @@ import {
   VerificationRequestInput,
 } from './models';
 
-const SESSION_KEY = 'immo-parc-current-user-v1';
 const API_TIMEOUT_MS = 15_000;
 
 type PropertyInput = Omit<PropertyUnit, 'id' | 'createdAt' | 'tenantId'>;
@@ -39,15 +40,20 @@ type PropertyInput = Omit<PropertyUnit, 'id' | 'createdAt' | 'tenantId'>;
 @Injectable({ providedIn: 'root' })
 export class ImmoStore {
   private readonly api = inject(ImmoApiService);
+  private readonly authSession = inject(AuthSessionService);
+  private readonly authTokens = inject(AuthTokenStore);
 
   readonly state = signal<AppState>(createEmptyState());
-  readonly currentUserId = signal<string | null>(this.readSession());
+  readonly currentUserId = signal<string | null>(null);
   private readonly loadingOperations = signal(0);
   readonly isLoading = computed(() => this.loadingOperations() > 0);
   readonly isInitialized = signal(false);
   readonly apiError = signal('');
 
   readonly currentUser = computed(() => {
+    if (!this.authTokens.accessToken()) {
+      return null;
+    }
     const userId = this.currentUserId();
     const user = this.state().users.find((user) => user.id === userId) ?? null;
 
@@ -130,21 +136,7 @@ export class ImmoStore {
   });
 
   constructor() {
-    void this.refresh();
-
-    effect(() => {
-      const currentUserId = this.currentUserId();
-
-      if (!this.canUseStorage()) {
-        return;
-      }
-
-      if (currentUserId) {
-        localStorage.setItem(SESSION_KEY, currentUserId);
-      } else {
-        localStorage.removeItem(SESSION_KEY);
-      }
-    });
+    void this.initializeSession();
   }
 
   async refresh(): Promise<void> {
@@ -183,27 +175,26 @@ export class ImmoStore {
 
   async login(email: string, password: string): Promise<boolean> {
     try {
-      const user = await firstValueFrom(
-        this.api.login(email.trim().toLowerCase(), password).pipe(timeout(API_TIMEOUT_MS)),
-      );
+      const session = await this.authSession.login(email.trim().toLowerCase(), password);
+      this.currentUserId.set(session.user.id);
+      this.upsertSessionUser(session.user);
       await this.refresh();
-      this.currentUserId.set(user.id);
-      await this.refreshExpenses(user.id);
+      await this.refreshExpenses(session.user.id);
       return true;
     } catch {
+      this.currentUserId.set(null);
       return false;
     }
   }
 
   async register(input: RegisterInput): Promise<User> {
-    const user = await firstValueFrom(this.api.register(input));
-    await this.refresh();
-    this.currentUserId.set(user.id);
-    return user;
+    return firstValueFrom(this.api.register(input).pipe(timeout(API_TIMEOUT_MS)));
   }
 
   logout(): void {
     this.currentUserId.set(null);
+    this.state.set(createEmptyState());
+    void this.authSession.logout();
   }
 
   async addManager(input: Pick<User, 'name' | 'email' | 'phone' | 'password'>): Promise<User> {
@@ -250,8 +241,9 @@ export class ImmoStore {
 
   async deactivateAccount(userId: string): Promise<User> {
     const user = await firstValueFrom(this.api.deactivateAccount(userId));
-    await this.refresh();
     this.currentUserId.set(null);
+    this.state.set(createEmptyState());
+    await this.authSession.logout();
     return user;
   }
 
@@ -808,12 +800,26 @@ export class ImmoStore {
     return pieces.join(' + ');
   }
 
-  private readSession(): string | null {
-    if (!this.canUseStorage()) {
-      return null;
-    }
+  private async initializeSession(): Promise<void> {
+    try {
+      const session = await this.authSession.restoreSession();
+      if (!session) {
+        return;
+      }
 
-    return localStorage.getItem(SESSION_KEY);
+      this.currentUserId.set(session.user.id);
+      this.upsertSessionUser(session.user);
+      await this.refresh();
+    } finally {
+      this.isInitialized.set(true);
+    }
+  }
+
+  private upsertSessionUser(user: User): void {
+    this.state.update((state) => ({
+      ...state,
+      users: [...state.users.filter((existing) => existing.id !== user.id), user],
+    }));
   }
 
   private requireCurrentUser(): User {
@@ -824,10 +830,6 @@ export class ImmoStore {
     }
 
     return user;
-  }
-
-  private canUseStorage(): boolean {
-    return typeof localStorage !== 'undefined';
   }
 
   private beginLoading(): void {

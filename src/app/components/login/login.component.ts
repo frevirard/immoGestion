@@ -1,6 +1,19 @@
 import { Component, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { ImmoStore } from '../../immo-store';
+
+const passwordsMatch = (control: AbstractControl): ValidationErrors | null => {
+  const password = control.get('password')?.value;
+  const confirmation = control.get('confirmPassword')?.value;
+
+  return password === confirmation ? null : { passwordsMismatch: true };
+};
 
 @Component({
   selector: 'app-login',
@@ -24,23 +37,27 @@ export class LoginComponent {
     password: ['', Validators.required],
   });
 
-  readonly registerForm = this.fb.group({
-    username: [
-      '',
-      [
-        Validators.required,
-        Validators.minLength(3),
-        Validators.maxLength(30),
-        Validators.pattern(/^[\p{L}0-9._-]+$/u),
+  readonly registerForm = this.fb.group(
+    {
+      username: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(3),
+          Validators.maxLength(30),
+          Validators.pattern(/^[\p{L}0-9._-]+$/u),
+        ],
       ],
-    ],
-    firstName: ['', Validators.required],
-    lastName: ['', Validators.required],
-    phone: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
-    birthDate: ['', Validators.required],
-    password: ['', [Validators.required, Validators.minLength(6)]],
-  });
+      firstName: ['', Validators.required],
+      lastName: ['', Validators.required],
+      phone: ['', Validators.required],
+      email: ['', [Validators.required, Validators.email]],
+      birthDate: ['', Validators.required],
+      password: ['', [Validators.required, Validators.minLength(6)]],
+      confirmPassword: ['', Validators.required],
+    },
+    { validators: passwordsMatch },
+  );
 
   async login(): Promise<void> {
     if (this.isLoggingIn()) {
@@ -74,8 +91,12 @@ export class LoginComponent {
 
     if (this.registerForm.invalid) {
       this.registerForm.markAllAsTouched();
+      if (this.registerForm.hasError('passwordsMismatch')) {
+        this.registerError.set('Les deux mots de passe ne correspondent pas.');
+        return;
+      }
       this.registerError.set(
-        'Complète tous les champs avec un pseudo unique, un email valide et un mot de passe de 6 caractères minimum.',
+        'Complète tous les champs avec un pseudo unique, un email valide et un mot de passe de 6 caractères minimum, puis confirme-le.',
       );
       return;
     }
@@ -85,9 +106,18 @@ export class LoginComponent {
     this.registerMessage.set('');
 
     try {
-      const user = await this.store.register(this.registerForm.getRawValue());
+      const registration = this.registerForm.getRawValue();
+      const user = await this.store.register({
+        username: registration.username,
+        firstName: registration.firstName,
+        lastName: registration.lastName,
+        phone: registration.phone,
+        email: registration.email,
+        birthDate: registration.birthDate,
+        password: registration.password,
+      });
       this.registerMessage.set(
-        `Compte ${user.username || user.name} créé. Tu es maintenant connecté à ton espace utilisateur.`,
+        `Compte ${user.username || user.name} créé avec succès. Connecte-toi maintenant avec ton email et ton mot de passe.`,
       );
       this.loginForm.patchValue({ email: user.email, password: '' });
       this.registerForm.reset({
@@ -98,6 +128,7 @@ export class LoginComponent {
         email: '',
         birthDate: '',
         password: '',
+        confirmPassword: '',
       });
       this.authMode.set('login');
     } catch (error) {

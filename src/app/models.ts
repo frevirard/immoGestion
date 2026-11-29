@@ -54,6 +54,14 @@ export interface User {
   profilePhotoDataUrl?: string;
 }
 
+export interface AuthSession {
+  user: User;
+  accessToken: string;
+  tokenType: 'Bearer';
+  expiresInSeconds: number;
+  expiresAt: string;
+}
+
 export interface PropertyOwner {
   id: string;
   fullName: string;
