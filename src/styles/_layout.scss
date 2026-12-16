@@ -30,18 +30,12 @@
   gap: 0.75rem;
 }
 
-.brand-mark > span {
-  display: grid;
+.brand-mark > img {
+  display: block;
   width: 44px;
   height: 44px;
   flex: 0 0 auto;
-  place-items: center;
-  border-radius: 13px;
-  color: var(--white);
-  background: linear-gradient(135deg, var(--brand-500), var(--cyan-500));
-  box-shadow: 0 10px 20px -12px rgba(79, 70, 229, 0.7);
-  font-size: 0.9rem;
-  font-weight: 700;
+  object-fit: contain;
 }
 
 .brand-mark div {
@@ -63,6 +57,13 @@
 .brand-mark small {
   color: var(--gray-500);
   font-size: 0.76rem;
+}
+
+.navbar-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .menu-toggle {
@@ -208,11 +209,12 @@
   grid-column: 1;
   grid-row: 2;
   align-self: start;
+  min-height: calc(100dvh - var(--header-height));
   max-height: calc(100dvh - var(--header-height));
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-right: 1px solid var(--border);
-  background: var(--white);
+  border-right: 1px solid #223041;
+  background: #2b3a4b;
   padding: 1rem 0.75rem;
 }
 
@@ -226,7 +228,7 @@
   display: grid;
   gap: 0.1rem;
   border-radius: var(--radius-md);
-  color: var(--gray-600);
+  color: #e3ebf5;
   background: transparent;
   padding: 0.68rem 0.8rem 0.68rem 2.65rem;
   text-align: left;
@@ -240,21 +242,30 @@
   left: 1rem;
   width: 8px;
   height: 8px;
-  border: 2px solid var(--gray-300);
+  border: 2px solid #aebed0;
   border-radius: 50%;
   transform: translateY(-50%);
 }
 
-.sidebar-nav button:hover,
+.sidebar-nav button:hover {
+  color: #fff;
+  background: #35485d;
+}
+
 .sidebar-nav button.active {
-  color: var(--brand-700);
-  background: var(--brand-50);
+  color: #fff;
+  background: #1d2b3b;
 }
 
 .sidebar-nav button.active::before {
-  border-color: var(--brand-600);
-  background: var(--brand-600);
-  box-shadow: 0 0 0 4px var(--brand-100);
+  border-color: #80d5e8;
+  background: #80d5e8;
+  box-shadow: 0 0 0 4px rgba(128, 213, 232, 0.18);
+}
+
+.sidebar-nav button:focus-visible {
+  outline: 2px solid #80d5e8;
+  outline-offset: -2px;
 }
 
 .sidebar-nav strong {
@@ -264,7 +275,7 @@
 }
 
 .sidebar-nav span {
-  color: var(--gray-500);
+  color: #b7c8db;
   font-size: 0.72rem;
 }
 
@@ -290,7 +301,7 @@
   z-index: 1;
   align-items: center;
   margin-top: 0;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.86);
+  border-bottom: 1px solid rgba(225, 233, 227, 0.86);
   background: var(--gray-50);
   padding: var(--workspace-gutter) 0 0.65rem;
   backdrop-filter: blur(12px);

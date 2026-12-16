@@ -3,7 +3,7 @@
     <header class="modal-head">
       <div>
         <p class="eyebrow">{{ isEditMode ? 'Modifier annonce' : 'Nouvelle annonce' }}</p>
-        <h2>{{ isEditMode ? 'Mettre à jour le bien' : 'Publier un bien' }}</h2>
+        <h2>{{ isEditMode ? 'Mettre à jour le lot' : 'Publier un lot' }}</h2>
         <p>
           Les photos sont obligatoires : au moins 3 images, 5 Mo maximum par photo.
         </p>
@@ -26,7 +26,7 @@
       </label>
 
       <label>
-        Type de bien
+        Type de lot
         <select formControlName="propertyType">
           @for (type of propertyTypes; track type.value) {
             <option [value]="type.value">{{ type.label }}</option>
@@ -40,7 +40,7 @@
       </label>
 
       <label class="full-span">
-        Adresse du bien
+        Adresse du lot
         <input formControlName="address" placeholder="Rue, repère, commune..." />
       </label>
 
@@ -112,7 +112,7 @@
 
       <div class="file-drop full-span">
         <label>
-          Photos du bien
+          Photos du lot
           <input
             type="file"
             accept="image/*"

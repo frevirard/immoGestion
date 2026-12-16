@@ -37,6 +37,20 @@ export class AuthSessionService {
     return session;
   }
 
+  async requestPasswordReset(email: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post<void>(`${API_BASE_URL}/auth/password-reset/request`, { email })
+        .pipe(timeout(REQUEST_TIMEOUT_MS)),
+    );
+  }
+
+  async completePasswordReset(token: string, password: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post<void>(`${API_BASE_URL}/auth/password-reset/complete`, { token, password })
+        .pipe(timeout(REQUEST_TIMEOUT_MS)),
+    );
+  }
+
   async restoreSession(): Promise<AuthSession | null> {
     return this.refreshSession();
   }

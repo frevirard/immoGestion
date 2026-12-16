@@ -14,7 +14,7 @@
   background: rgba(255, 255, 255, 0.88);
   box-shadow: 0 18px 48px -40px rgba(15, 23, 42, 0.52);
   cursor: pointer;
-  font-family: "Airbnb Cereal VF", var(--font-body);
+  font-family: var(--font-body);
   overflow: hidden;
   padding: 7px;
   transition:
@@ -75,15 +75,14 @@
   transform: scale(1.045);
 }
 
-.listing-cover > span {
-  display: grid;
+.listing-cover .brand-placeholder {
+  position: static;
   width: 56px;
   height: 56px;
-  place-items: center;
-  border: 1px solid rgba(232, 215, 180, 0.8);
-  color: var(--gold-pale);
-  font-family: var(--font-title);
-  font-size: 1.5rem;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--white);
+  object-fit: contain;
 }
 
 .carousel-button {
@@ -451,12 +450,6 @@
   background:
     linear-gradient(135deg, rgba(16, 24, 40, 0.82), rgba(70, 95, 255, 0.54)),
     var(--gray-900);
-}
-
-.listing-cover > span {
-  border-color: rgba(255, 255, 255, 0.48);
-  border-radius: 14px;
-  color: var(--white);
 }
 
 .carousel-button {

@@ -973,9 +973,15 @@
 .detail-carousel-placeholder {
   display: grid;
   place-items: center;
-  color: var(--gold-pale);
-  font-family: var(--font-title);
-  font-size: 3rem;
+}
+
+.detail-carousel-placeholder img {
+  width: 84px;
+  height: 84px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--white);
+  object-fit: contain;
 }
 
 .carousel-button {

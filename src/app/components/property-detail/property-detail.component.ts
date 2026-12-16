@@ -1,3 +1,6 @@
+import { AnimatedNumberComponent } from '../animated-number.component';
+import { TableView, TablePaginationComponent, TableSortHeaderComponent } from '../table-view';
+import { propertyLocation } from '../../property-location';
 import { Component, computed, EventEmitter, inject, Input, Output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ImmoStore } from '../../immo-store';
@@ -18,11 +21,22 @@ type DetailTab = 'tenant' | 'payments' | 'history' | 'comments' | 'contract';
 
 @Component({
   selector: 'app-property-detail',
-  imports: [ReactiveFormsModule, LucideIconComponent, RentCollectionModalComponent],
+  imports: [AnimatedNumberComponent, TablePaginationComponent, TableSortHeaderComponent, ReactiveFormsModule, LucideIconComponent, RentCollectionModalComponent],
   templateUrl: './property-detail.component.html',
   styleUrl: './property-detail.component.scss',
 })
 export class PropertyDetailComponent {
+  readonly scheduleTable = new TableView(() => this.selectedRentSchedule(), {
+    'Mois': (row) => row.dueDate || row.month,
+    'Locataire': (row) => row.tenantName,
+    'Attendu': (row) => row.expectedAmount,
+    'Statut': (row) => this.paymentStatusLabel(row),
+    'Encaissé': (row) => row.paidAmount,
+    'Déduit': (row) => row.deductionAmount,
+    'Reste': (row) => row.remainingAmount,
+  });
+
+  readonly propertyLocation = propertyLocation;
   readonly store = inject(ImmoStore);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly propertySignal = signal<PropertyUnit | null>(null);
@@ -90,7 +104,7 @@ export class PropertyDetailComponent {
       return 0;
     }
 
-    return Math.max(0, Math.min(property.rent, point.remainingAmount, tenant.depositBalance));
+    return Math.max(0, Math.min(point.remainingAmount, tenant.depositBalance));
   });
 
   readonly deductionAmountError = computed(() => {
@@ -105,10 +119,6 @@ export class PropertyDetailComponent {
 
     if (!Number.isFinite(amount) || amount <= 0) {
       return 'Saisis un montant supérieur à zéro.';
-    }
-
-    if (amount > property.rent) {
-      return 'Le montant ne peut pas dépasser la mensualité.';
     }
 
     if (amount > point.remainingAmount) {
@@ -174,23 +184,14 @@ export class PropertyDetailComponent {
     }
 
     await this.store.assignManager(propertyId, this.eventValue(event));
-    this.notice.emit('Gérant attribué au bien.');
-  }
-
-  async assignOwner(propertyId: string, event: Event): Promise<void> {
-    if (!this.ensureAdmin()) {
-      return;
-    }
-
-    await this.store.assignOwner(propertyId, this.eventValue(event));
-    this.notice.emit('Locataire rattaché au bien.');
+    this.notice.emit('Gérant attribué au lot.');
   }
 
   async saveTenant(): Promise<void> {
     const property = this.selectedProperty();
 
     if (!property || !this.canManageTenant(property)) {
-      this.notice.emit('Tu n’as pas les droits pour modifier le locataire de ce bien.');
+      this.notice.emit('Tu n’as pas les droits pour modifier le locataire de ce lot.');
       return;
     }
 
@@ -223,7 +224,7 @@ export class PropertyDetailComponent {
     const property = this.selectedProperty();
 
     if (!property || !this.canManageTenant(property)) {
-      this.notice.emit('Tu n’as pas les droits pour changer le locataire de ce bien.');
+      this.notice.emit('Tu n’as pas les droits pour changer le locataire de ce lot.');
       return;
     }
 
@@ -260,7 +261,7 @@ export class PropertyDetailComponent {
     }
 
     if (this.isTenantAttachedElsewhere(tenantId, property.id)) {
-      this.notice.emit('Ce locataire est déjà rattaché à un autre bien.');
+      this.notice.emit('Ce locataire est déjà rattaché à un autre lot.');
       this.selectedExistingTenantId.set(property.tenantId ?? '');
       return;
     }
@@ -282,9 +283,9 @@ export class PropertyDetailComponent {
       this.propertySignal.set(updatedProperty);
       this.syncForms(updatedProperty);
       this.activeTab.set('payments');
-      this.notice.emit(`Locataire ${tenant.fullName} rattaché au bien.`);
+      this.notice.emit(`Locataire ${tenant.fullName} rattaché au lot.`);
     } catch {
-      this.notice.emit('Impossible de rattacher ce locataire au bien.');
+      this.notice.emit('Impossible de rattacher ce locataire au lot.');
       this.selectedExistingTenantId.set(property.tenantId ?? '');
     }
   }
@@ -425,7 +426,7 @@ export class PropertyDetailComponent {
     const property = this.selectedProperty();
 
     if (!property || !property.tenantId || !this.canManageTenant(property)) {
-      this.notice.emit('Sélectionne d’abord un bien occupé que tu peux gérer.');
+      this.notice.emit('Sélectionne d’abord un lot occupé que tu peux gérer.');
       return;
     }
 
@@ -449,7 +450,7 @@ export class PropertyDetailComponent {
 
     if (contract) {
       this.contractDraft.set(contract.content);
-      this.notice.emit('Contrat régénéré avec les dernières données du bien.');
+      this.notice.emit('Contrat régénéré avec les dernières données du lot.');
     }
   }
 
@@ -483,7 +484,7 @@ export class PropertyDetailComponent {
     const user = this.store.currentUser();
 
     if (!property || !user || !this.canManageTenant(property)) {
-      this.notice.emit('Tu n’as pas les droits pour commenter ce bien.');
+      this.notice.emit('Tu n’as pas les droits pour commenter ce lot.');
       return;
     }
 

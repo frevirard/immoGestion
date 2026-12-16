@@ -1,32 +1,32 @@
 :root {
   color-scheme: light;
 
-  --brand-25: #f5f7ff;
-  --brand-50: #eef2ff;
-  --brand-100: #e0e7ff;
-  --brand-200: #c7d2fe;
-  --brand-300: #a5b4fc;
-  --brand-400: #818cf8;
-  --brand-500: #6366f1;
-  --brand-600: #4f46e5;
-  --brand-700: #4338ca;
-  --brand-800: #3730a3;
-  --brand-900: #312e81;
+  --brand-25: #f5faf7;
+  --brand-50: #eaf5ee;
+  --brand-100: #dceee2;
+  --brand-200: #c0dec9;
+  --brand-300: #9dcbb0;
+  --brand-400: #72b693;
+  --brand-500: #438d70;
+  --brand-600: #347259;
+  --brand-700: #285d48;
+  --brand-800: #224b3a;
+  --brand-900: #1b392d;
 
-  --gray-25: #fcfcfd;
-  --gray-50: #f8fafc;
-  --gray-100: #f1f5f9;
-  --gray-200: #e2e8f0;
-  --gray-300: #cbd5e1;
-  --gray-400: #94a3b8;
-  --gray-500: #64748b;
-  --gray-600: #475569;
-  --gray-700: #334155;
-  --gray-800: #1e293b;
-  --gray-900: #0f172a;
+  --gray-25: #fcfdfc;
+  --gray-50: #f6f9f7;
+  --gray-100: #eef3ef;
+  --gray-200: #e1e9e3;
+  --gray-300: #cbd8cf;
+  --gray-400: #9aaea1;
+  --gray-500: #5e7266;
+  --gray-600: #485e51;
+  --gray-700: #374c40;
+  --gray-800: #283d32;
+  --gray-900: #1c2f25;
 
-  --cyan-50: #ecfeff;
-  --cyan-500: #06b6d4;
+  --cyan-50: #eff8f2;
+  --cyan-500: #58a892;
   --emerald-50: #ecfdf5;
   --emerald-500: #10b981;
   --amber-50: #fffbeb;
@@ -38,12 +38,12 @@
 
   --white: #ffffff;
   --surface: #ffffff;
-  --surface-subtle: #f8fafc;
-  --surface-muted: #f1f5f9;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text: #64748b;
-  --text-strong: #0f172a;
+  --surface-subtle: var(--gray-50);
+  --surface-muted: var(--gray-100);
+  --border: var(--gray-200);
+  --border-strong: var(--gray-300);
+  --text: var(--gray-500);
+  --text-strong: var(--gray-900);
   --danger: #e11d48;
   --danger-soft: #fff1f2;
   --success: #059669;
@@ -68,7 +68,7 @@
   --violet: var(--brand-500);
   --sky: var(--sky-500);
 
-  --font-body: "Outfit", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Nunito Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-title: var(--font-body);
 
   --radius-sm: 0.5rem;

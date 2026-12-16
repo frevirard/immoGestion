@@ -5,7 +5,7 @@
     [attr.aria-busy]="isLoggingIn()"
   >
     <div class="brand-mark">
-      <span>TH</span>
+      <img src="togo-habitat-logo.png" alt="" width="44" height="44" />
       <div>
         <strong>Togo Habitat</strong>
         <small>Mise en relation immobilière</small>
@@ -15,7 +15,7 @@
     <p class="eyebrow">L’immobilier, simplement</p>
     <h1>Trouve, publie et échange autour de l’immobilier.</h1>
     <p class="lead">
-      Une plateforme de mise en relation pour publier une annonce, découvrir un bien à louer
+      Une plateforme de mise en relation pour publier une annonce, découvrir un lot à louer
       ou à vendre et échanger directement avec son annonceur.
     </p>
 
@@ -23,24 +23,26 @@
       <p class="form-error">{{ store.apiError() }}</p>
     }
 
-    <div class="segmented-control auth-switch">
-      <button
-        type="button"
-        [class.active]="authMode() === 'login'"
-        (click)="setMode('login')"
-      >
-        Connexion
-      </button>
-      <button
-        type="button"
-        [class.active]="authMode() === 'register'"
-        (click)="setMode('register')"
-      >
-        Créer un compte
-      </button>
-    </div>
+    @if (mode() === 'login' || mode() === 'register') {
+      <div class="segmented-control auth-switch">
+        <button
+          type="button"
+          [class.active]="authMode() === 'login'"
+          (click)="setMode('login')"
+        >
+          Connexion
+        </button>
+        <button
+          type="button"
+          [class.active]="authMode() === 'register'"
+          (click)="setMode('register')"
+        >
+          Créer un compte
+        </button>
+      </div>
+    }
 
-    @if (authMode() === 'login') {
+    @if (mode() === 'login') {
       <form class="form-stack auth-form" [formGroup]="loginForm" (ngSubmit)="login()">
         <label>
           Email
@@ -71,6 +73,13 @@
         @if (registerMessage()) {
           <p class="notice">{{ registerMessage() }}</p>
         }
+        @if (passwordResetCompleted()) {
+          <p class="notice" role="status">Mot de passe modifié. Connecte-toi avec ton nouveau mot de passe.</p>
+        }
+
+        <button class="secondary-button" type="button" (click)="openForgot()" [disabled]="isLoggingIn()">
+          Mot de passe oublié ?
+        </button>
 
         <button class="primary-button" type="submit" [disabled]="isLoggingIn()">
           @if (isLoggingIn()) {
@@ -84,6 +93,43 @@
             Connexion sécurisée en cours…
           </p>
         }
+      </form>
+    } @else if (mode() === 'forgot') {
+      <form class="form-stack auth-form" [formGroup]="forgotForm" (ngSubmit)="requestReset()">
+        <h2>Mot de passe oublié</h2>
+        <label>
+          Email
+          <input type="email" formControlName="email" autocomplete="email" [readOnly]="isResetting()" />
+        </label>
+        @if (resetNotice()) {
+          <p class="notice" role="status">{{ resetNotice() }}</p>
+        }
+        @if (resetError()) {
+          <p class="form-error" role="alert">{{ resetError() }}</p>
+        }
+        <button class="primary-button" type="submit" [disabled]="isResetting()">Demander un lien</button>
+        <button class="secondary-button" type="button" (click)="setMode('login')" [disabled]="isResetting()">
+          Retour à la connexion
+        </button>
+      </form>
+    } @else if (mode() === 'reset') {
+      <form class="form-stack auth-form" [formGroup]="resetForm" (ngSubmit)="completeReset()">
+        <h2>Choisir un nouveau mot de passe</h2>
+        <label>
+          Nouveau mot de passe (12 caractères minimum)
+          <input type="password" formControlName="password" autocomplete="new-password" [readOnly]="isResetting()" />
+        </label>
+        <label>
+          Confirmer le mot de passe
+          <input type="password" formControlName="confirmPassword" autocomplete="new-password" [readOnly]="isResetting()" />
+        </label>
+        @if (resetError()) {
+          <p class="form-error" role="alert">{{ resetError() }}</p>
+        }
+        <button class="primary-button" type="submit" [disabled]="isResetting()">Modifier le mot de passe</button>
+        <button class="secondary-button" type="button" (click)="resetClosed.emit(false)" [disabled]="isResetting()">
+          Retour à la connexion
+        </button>
       </form>
     } @else {
       <form class="form-grid register-grid auth-form" [formGroup]="registerForm" (ngSubmit)="register()">

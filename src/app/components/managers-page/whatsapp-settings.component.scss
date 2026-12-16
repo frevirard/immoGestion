@@ -1,0 +1,28 @@
+.whatsapp-panel {
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.whatsapp-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.whatsapp-toggle input {
+  width: auto;
+  min-height: auto;
+}
+
+.whatsapp-panel h3 {
+  margin: 1.25rem 0 0.55rem;
+}
+
+td small {
+  display: block;
+  white-space: normal;
+}
+
+.whatsapp-text {
+  min-width: 13rem;
+  white-space: pre-line;
+}

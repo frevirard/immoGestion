@@ -9,15 +9,6 @@
   min-width: 0;
 }
 
-.tenant-crud-page .section-heading h2 {
-  margin-bottom: 0.2rem;
-}
-
-.tenant-crud-page .section-heading p:last-child {
-  margin: 0;
-  font-size: 0.85rem;
-}
-
 .tenant-kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -105,7 +96,13 @@
   min-height: 38px;
 }
 
-.tenant-toolbar > .ghost-button {
+.tenant-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tenant-toolbar-actions button {
   min-height: 38px;
 }
 

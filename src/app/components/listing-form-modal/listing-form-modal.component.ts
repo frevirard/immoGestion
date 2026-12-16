@@ -128,7 +128,7 @@ export class ListingFormModalComponent implements OnChanges {
     }
 
     if (this.photos().length < 3) {
-      this.error.set('Ajoute au moins 3 photos du bien.');
+      this.error.set('Ajoute au moins 3 photos du lot.');
       return;
     }
 

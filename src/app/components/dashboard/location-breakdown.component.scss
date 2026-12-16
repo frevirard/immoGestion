@@ -1,0 +1,81 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.location-view,
+.location-chart {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.location-view h3 {
+  margin: 0;
+}
+
+.location-path,
+.location-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+}
+
+.location-row {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--gray-50);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.location-row:hover,
+.location-row:focus-visible {
+  border-color: var(--brand-500);
+}
+
+.location-bar {
+  display: flex;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.bar-collected,
+.legend-collected::before { background: var(--emerald-500); }
+.bar-deducted,
+.legend-deducted::before { background: var(--brand-500); }
+.bar-remaining,
+.legend-remaining::before { background: var(--rose-500); }
+.bar-free,
+.legend-free::before { background: var(--sky-500); }
+
+.location-values {
+  font-size: 0.8rem;
+}
+
+.location-values [class^='legend-']::before {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-inline-end: 0.3rem;
+  border-radius: 50%;
+  content: '';
+}
+
+.location-table {
+  width: 100%;
+}
+
+.location-table td {
+  white-space: nowrap;
+}
+
+.location-table th small {
+  display: block;
+  font-weight: normal;
+}

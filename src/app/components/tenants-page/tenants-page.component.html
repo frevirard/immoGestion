@@ -1,37 +1,16 @@
 <section class="panel tenant-crud-page">
-  <div class="section-heading compact">
-    <div>
-      <p class="eyebrow">Gestion locative</p>
-      <h2>Locataires</h2>
-      <p>Recherche, filtre et garde la liste lisible même avec beaucoup de fiches.</p>
-    </div>
-    <div class="section-actions">
-      <span>{{ filteredTenants().length }} / {{ totalTenantCount() }} fiche(s)</span>
-      <button
-        class="icon-action add"
-        type="button"
-        aria-label="Ajouter un locataire"
-        title="Ajouter un locataire"
-        (click)="openCreateTenant()"
-      >
-        <app-lucide-icon name="user-plus" />
-        <span>Ajouter un locataire</span>
-      </button>
-    </div>
-  </div>
-
   <dl class="tenant-kpis" aria-label="Résumé des locataires">
     <div>
       <dt>Total</dt>
-      <dd>{{ totalTenantCount() }}</dd>
+      <dd [appAnimatedNumber]="totalTenantCount()"></dd>
     </div>
     <div>
       <dt>Rattachés</dt>
-      <dd>{{ attachedTenantCount() }}</dd>
+      <dd [appAnimatedNumber]="attachedTenantCount()"></dd>
     </div>
     <div>
       <dt>Disponibles</dt>
-      <dd>{{ freeTenantCount() }}</dd>
+      <dd [appAnimatedNumber]="freeTenantCount()"></dd>
     </div>
   </dl>
 
@@ -65,25 +44,31 @@
       </div>
     </div>
 
-    <button class="ghost-button" type="button" (click)="resetTenantFilters()">
-      Effacer
-    </button>
+    <div class="tenant-toolbar-actions">
+      @if (tenantSearch() || tenantFilter() !== 'ALL') {
+        <button class="ghost-button" type="button" (click)="resetTenantFilters()">Effacer</button>
+      }
+      <button type="button" class="secondary-button" (click)="openCreateTenant()">
+        <app-lucide-icon name="user-plus" />
+        Ajouter un locataire
+      </button>
+    </div>
   </div>
 
   <div class="table-wrap tenant-table-wrap">
     <table class="tenant-registry-table">
       <thead>
         <tr>
-          <th scope="col">Locataire</th>
-          <th scope="col">Contact</th>
-          <th scope="col">Caution</th>
-          <th scope="col">Entrée</th>
-          <th scope="col">Statut</th>
+          <th [appTableSort]="tenantsTable" sortKey="Locataire"></th>
+          <th [appTableSort]="tenantsTable" sortKey="Contact"></th>
+          <th [appTableSort]="tenantsTable" sortKey="Caution"></th>
+          <th [appTableSort]="tenantsTable" sortKey="Entrée"></th>
+          <th [appTableSort]="tenantsTable" sortKey="Statut"></th>
           <th scope="col" class="actions-heading">Actions</th>
         </tr>
       </thead>
       <tbody>
-        @for (tenant of paginatedTenants(); track tenant.id) {
+        @for (tenant of tenantsTable.rows(); track tenant.id) {
           <tr [class.selected]="selectedTenantId() === tenant.id">
             <td data-label="Locataire">
               <strong>{{ tenant.fullName }}</strong>
@@ -154,43 +139,7 @@
     </table>
   </div>
 
-  <footer class="tenant-pagination" aria-label="Pagination des locataires">
-    <span>
-      Page {{ currentTenantPage() }} / {{ totalTenantPages() }} ·
-      {{ filteredTenants().length }} locataire(s)
-    </span>
-
-    @if (totalTenantPages() > 1) {
-      <div>
-        <button
-          class="ghost-button"
-          type="button"
-          [disabled]="currentTenantPage() === 1"
-          (click)="previousTenantPage()"
-        >
-          Précédent
-        </button>
-        @for (page of visibleTenantPages(); track page) {
-          <button
-            class="ghost-button page-button"
-            type="button"
-            [class.active]="currentTenantPage() === page"
-            (click)="goToTenantPage(page)"
-          >
-            {{ page }}
-          </button>
-        }
-        <button
-          class="ghost-button"
-          type="button"
-          [disabled]="currentTenantPage() === totalTenantPages()"
-          (click)="nextTenantPage()"
-        >
-          Suivant
-        </button>
-      </div>
-    }
-  </footer>
+  <app-table-pagination [table]="tenantsTable" />
 </section>
 
 @if (isTenantModalOpen()) {

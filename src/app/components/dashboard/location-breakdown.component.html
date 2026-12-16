@@ -1,0 +1,90 @@
+<section class="location-view" aria-labelledby="location-heading">
+  @if (city(); as selectedCity) {
+    <nav class="location-path" aria-label="Niveaux géographiques">
+      <button type="button" class="ghost-button" (click)="showCities()">Toutes les villes</button>
+      @if (district()) {
+        <button type="button" class="ghost-button" (click)="districtKey.set(null)">
+          Quartiers de {{ selectedCity.name }}
+        </button>
+      }
+    </nav>
+  }
+
+  @if (district(); as selectedDistrict) {
+    <h3 id="location-heading">{{ selectedDistrict.name }} · {{ city()?.name }}</h3>
+    <div class="table-wrap">
+      <table class="location-table">
+        <thead>
+          <tr>
+            <th [appTableSort]="districtTable" sortKey="Lot"></th>
+            <th [appTableSort]="districtTable" sortKey="Occupation actuelle"></th>
+            <th [appTableSort]="districtTable" sortKey="Attendu"></th>
+            <th [appTableSort]="districtTable" sortKey="Encaissé"></th>
+            <th [appTableSort]="districtTable" sortKey="Déduit de la caution"></th>
+            <th [appTableSort]="districtTable" sortKey="Reste à percevoir"></th>
+            <th [appTableSort]="districtTable" sortKey="Dépenses"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of districtTable.rows(); track row.property.id) {
+            <tr>
+              <th scope="row">
+                {{ row.property.category }}
+                @if (row.property.address?.trim()) {
+                  <small>{{ row.property.address }}</small>
+                }
+              </th>
+              <td>{{ row.property.tenantId ? 'Loué' : 'Libre' }}</td>
+              <td>{{ formatMoney(row.expected) }}</td>
+              <td>{{ formatMoney(row.collected) }}</td>
+              <td>{{ formatMoney(row.deducted) }}</td>
+              <td><strong>{{ formatMoney(row.remaining) }}</strong></td>
+              <td>{{ formatMoney(row.expenses) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-table-pagination [table]="districtTable" />
+  } @else if (city(); as selectedCity) {
+    <h3 id="location-heading">Occupation par quartier/site · {{ selectedCity.name }}</h3>
+    <div class="location-chart">
+      @for (group of districts(); track group.key) {
+        <button type="button" class="location-row" (click)="selectDistrict(group.key)">
+          <strong>{{ group.name }}</strong>
+          <span class="location-bar" aria-hidden="true">
+            <span class="bar-collected" [style.width.%]="100 * group.occupied / maxProperties()"></span>
+            <span class="bar-free" [style.width.%]="100 * (group.properties.length - group.occupied) / maxProperties()"></span>
+          </span>
+          <span class="location-values">
+            <span class="legend-collected">{{ group.occupied }} loué(s)</span>
+            <span class="legend-free">{{ group.properties.length - group.occupied }} libre(s)</span>
+            <span>{{ formatMoney(group.remaining) }} à percevoir</span>
+          </span>
+        </button>
+      }
+    </div>
+  } @else {
+    <h3 id="location-heading">Recouvrement des loyers par ville</h3>
+    <div class="location-chart">
+      @for (group of cities(); track group.key) {
+        <button type="button" class="location-row" (click)="selectCity(group.key)">
+          <strong>{{ group.name }}</strong>
+          <span class="location-bar" aria-hidden="true">
+            <span class="bar-collected" [style.width.%]="100 * group.collected / maxRent()"></span>
+            <span class="bar-deducted" [style.width.%]="100 * group.deducted / maxRent()"></span>
+            <span class="bar-remaining" [style.width.%]="100 * group.remaining / maxRent()"></span>
+          </span>
+          <span class="location-values">
+            <span>{{ group.properties.length }} lot(s)</span>
+            <span class="legend-collected">{{ formatMoney(group.collected) }} encaissés</span>
+            <span class="legend-deducted">{{ formatMoney(group.deducted) }} déduits de la caution</span>
+            <span class="legend-remaining">{{ formatMoney(group.remaining) }} à percevoir</span>
+          </span>
+        </button>
+      } @empty {
+        <p class="empty-state">Aucun lot à afficher.</p>
+      }
+    </div>
+  }
+</section>

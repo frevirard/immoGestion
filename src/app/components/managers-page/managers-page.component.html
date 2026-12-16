@@ -19,6 +19,10 @@
         <span>{{ pendingVerificationCount() }}</span>
       }
     </button>
+    <button type="button" role="tab" [class.active]="activeTab() === 'whatsapp'"
+      [attr.aria-selected]="activeTab() === 'whatsapp'" (click)="setTab('whatsapp')">
+      Paramétrage WhatsApp
+    </button>
   </div>
 
   @if (activeTab() === 'add') {
@@ -27,7 +31,7 @@
         <div>
           <p class="eyebrow">Agents</p>
           <h2>Ajouter un gérant</h2>
-          <p>Crée un compte agent qui pourra gérer les biens qui lui sont attribués.</p>
+          <p>Crée un compte agent qui pourra gérer les lots qui lui sont attribués.</p>
         </div>
       </div>
 
@@ -61,7 +65,7 @@
         </button>
       </form>
     </section>
-  } @else {
+  } @else if (activeTab() === 'users') {
     <section class="panel manager-panel">
       <div class="section-heading compact">
         <div>
@@ -73,8 +77,8 @@
           </p>
         </div>
         <div class="manager-stats">
-          <strong>{{ users().length }} compte(s)</strong>
-          <span>{{ verifiedDocumentCount() }} pièce(s) validée(s)</span>
+          <strong [appAnimatedNumber]="users().length" suffix=" compte(s)"></strong>
+          <span [appAnimatedNumber]="verifiedDocumentCount()" suffix=" pièce(s) validée(s)"></span>
         </div>
       </div>
 
@@ -82,15 +86,15 @@
         <table class="account-table">
           <thead>
             <tr>
-              <th>Utilisateur</th>
-              <th>Compte</th>
-              <th>Vérification</th>
-              <th>Profil</th>
+              <th [appTableSort]="usersTable" sortKey="Utilisateur"></th>
+              <th [appTableSort]="usersTable" sortKey="Compte"></th>
+              <th [appTableSort]="usersTable" sortKey="Vérification"></th>
+              <th [appTableSort]="usersTable" sortKey="Profil"></th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            @for (user of users(); track user.id) {
+            @for (user of usersTable.rows(); track user.id) {
               <tr>
                 <td>
                   <strong>{{ user.name }}</strong>
@@ -105,7 +109,7 @@
                     {{ statusLabel(user) }}
                   </em>
                   @if (user.role === 'MANAGER') {
-                    <small>{{ assignedCount(user.id) }} bien(s) attribué(s)</small>
+                    <small>{{ assignedCount(user.id) }} lot(s) attribué(s)</small>
                   }
                 </td>
                 <td>
@@ -174,7 +178,10 @@
           </tbody>
         </table>
       </div>
+      <app-table-pagination [table]="usersTable" />
     </section>
+  } @else {
+    <app-whatsapp-settings />
   }
 </div>
 

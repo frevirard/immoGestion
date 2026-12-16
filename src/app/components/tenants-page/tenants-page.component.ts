@@ -1,3 +1,5 @@
+import { AnimatedNumberComponent } from '../animated-number.component';
+import { TableView, TablePaginationComponent, TableSortHeaderComponent } from '../table-view';
 import { Component, computed, EventEmitter, inject, OnInit, Output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ImmoStore } from '../../immo-store';
@@ -6,22 +8,27 @@ import { LucideIconComponent } from '../lucide-icon.component';
 
 type TenantFilter = 'ALL' | 'ATTACHED' | 'FREE';
 
-const TENANT_PAGE_SIZE = 8;
-
 @Component({
   selector: 'app-tenants-page',
-  imports: [ReactiveFormsModule, LucideIconComponent],
+  imports: [AnimatedNumberComponent, TablePaginationComponent, TableSortHeaderComponent, ReactiveFormsModule, LucideIconComponent],
   templateUrl: './tenants-page.component.html',
   styleUrl: './tenants-page.component.scss',
 })
 export class TenantsPageComponent implements OnInit {
+  readonly tenantsTable = new TableView(() => this.filteredTenants(), {
+    'Locataire': (row) => row.fullName,
+    'Contact': (row) => row.phone || row.email,
+    'Caution': (row) => row.depositBalance,
+    'Entrée': (row) => row.startDate,
+    'Statut': (row) => this.attachedLabel(row),
+  });
+
   readonly store = inject(ImmoStore);
   private readonly fb = inject(NonNullableFormBuilder);
   readonly selectedTenantId = signal<string | null>(null);
   readonly isTenantModalOpen = signal(false);
   readonly tenantSearch = signal('');
   readonly tenantFilter = signal<TenantFilter>('ALL');
-  readonly tenantPage = signal(1);
   readonly today = new Date().toISOString().slice(0, 10);
 
   @Output() readonly notice = new EventEmitter<string>();
@@ -53,28 +60,6 @@ export class TenantsPageComponent implements OnInit {
       .filter((tenant) => this.matchesTenantFilter(tenant))
       .filter((tenant) => this.matchesTenantSearch(tenant, query))
       .sort((first, second) => first.fullName.localeCompare(second.fullName));
-  });
-
-  readonly totalTenantPages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredTenants().length / TENANT_PAGE_SIZE)),
-  );
-
-  readonly currentTenantPage = computed(() =>
-    Math.min(Math.max(1, this.tenantPage()), this.totalTenantPages()),
-  );
-
-  readonly paginatedTenants = computed(() => {
-    const start = (this.currentTenantPage() - 1) * TENANT_PAGE_SIZE;
-    return this.filteredTenants().slice(start, start + TENANT_PAGE_SIZE);
-  });
-
-  readonly visibleTenantPages = computed(() => {
-    const total = this.totalTenantPages();
-    const current = this.currentTenantPage();
-    const end = Math.min(total, Math.max(5, current + 2));
-    const start = Math.max(1, Math.min(current - 2, end - 4));
-
-    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
   });
 
   ngOnInit(): void {
@@ -186,20 +171,8 @@ export class TenantsPageComponent implements OnInit {
     }
   }
 
-  previousTenantPage(): void {
-    this.tenantPage.update((page) => Math.max(1, page - 1));
-  }
-
-  nextTenantPage(): void {
-    this.tenantPage.update((page) => Math.min(this.totalTenantPages(), page + 1));
-  }
-
-  goToTenantPage(page: number): void {
-    this.tenantPage.set(Math.min(Math.max(1, page), this.totalTenantPages()));
-  }
-
   resetTenantPage(): void {
-    this.tenantPage.set(1);
+    this.tenantsTable.goTo(1);
   }
 
   canDeleteTenant(tenant: Tenant): boolean {

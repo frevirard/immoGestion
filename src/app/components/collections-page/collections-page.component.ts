@@ -1,3 +1,6 @@
+import { AnimatedNumberComponent } from '../animated-number.component';
+import { TableView, TablePaginationComponent, TableSortHeaderComponent } from '../table-view';
+import { propertyLocation } from '../../property-location';
 import { Component, computed, EventEmitter, inject, Output, signal } from '@angular/core';
 import { ImmoStore } from '../../immo-store';
 import { PropertyUnit, RentHistoryPoint } from '../../models';
@@ -17,16 +20,24 @@ interface CollectionRow {
 
 @Component({
   selector: 'app-collections-page',
-  imports: [LucideIconComponent, RentCollectionModalComponent],
+  imports: [AnimatedNumberComponent, TablePaginationComponent, TableSortHeaderComponent, LucideIconComponent, RentCollectionModalComponent],
   templateUrl: './collections-page.component.html',
   styleUrl: './collections-page.component.scss',
 })
 export class CollectionsPageComponent {
+  readonly collectionsTable = new TableView(() => this.filteredRows(), {
+    'Échéance': (row) => row.point.dueDate || row.point.month,
+    'Lot': (row) => this.propertyLocation(row.property),
+    'Locataire': (row) => row.point.tenantName,
+    'Gérant': (row) => this.store.getManagerName(row.property.managerId),
+    'Recouvrement': (row) => row.point.remainingAmount,
+    'Statut': (row) => this.statusLabel(row.point),
+  });
+
+  readonly propertyLocation = propertyLocation;
   readonly store = inject(ImmoStore);
   readonly search = signal('');
   readonly filter = signal<CollectionFilter>('due');
-  readonly page = signal(1);
-  readonly pageSize = 10;
   readonly dialogRow = signal<CollectionRow | null>(null);
   readonly dialogMode = signal<RentCollectionMode>('collect');
   readonly submitting = signal(false);
@@ -70,9 +81,9 @@ export class CollectionsPageComponent {
       const matchesQuery =
         !query ||
         [
-          property.reference,
           property.address,
           property.district,
+          property.city,
           point.tenantName,
           this.store.getManagerName(property.managerId),
           this.formatMonth(point.month),
@@ -91,13 +102,6 @@ export class CollectionsPageComponent {
     });
   });
 
-  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize)));
-  readonly pageRows = computed(() => {
-    const safePage = Math.min(this.page(), this.pageCount());
-    const start = (safePage - 1) * this.pageSize;
-    return this.filteredRows().slice(start, start + this.pageSize);
-  });
-
   readonly totals = computed(() =>
     this.allRows().reduce(
       (summary, row) => ({
@@ -113,16 +117,12 @@ export class CollectionsPageComponent {
 
   updateSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
-    this.page.set(1);
+    this.collectionsTable.goTo(1);
   }
 
   setFilter(filter: CollectionFilter): void {
     this.filter.set(filter);
-    this.page.set(1);
-  }
-
-  setPage(page: number): void {
-    this.page.set(Math.min(Math.max(page, 1), this.pageCount()));
+    this.collectionsTable.goTo(1);
   }
 
   openDialog(row: CollectionRow, mode: RentCollectionMode): void {
@@ -177,8 +177,8 @@ export class CollectionsPageComponent {
       this.dialogRow.set(null);
       this.notice.emit(
         mode === 'collect'
-          ? `${this.formatMoney(result.amount)} encaissés pour ${row.property.reference}.`
-          : `Encaissement de ${row.property.reference} corrigé.`,
+          ? `${this.formatMoney(result.amount)} encaissés pour ${propertyLocation(row.property)}.`
+          : `Encaissement de ${propertyLocation(row.property)} corrigé.`,
       );
     } catch (error) {
       this.notice.emit(this.apiErrorMessage(error, 'Impossible d’enregistrer cet encaissement.'));

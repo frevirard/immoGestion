@@ -1,8 +1,10 @@
+import { AnimatedNumberComponent } from '../animated-number.component';
 import { Component, EventEmitter, inject, Output, signal } from '@angular/core';
 import { ImmoStore } from '../../immo-store';
 import { MarketplaceListing } from '../../models';
 
 @Component({
+  imports: [AnimatedNumberComponent],
   selector: 'app-listings-admin-page',
   templateUrl: './listings-admin-page.component.html',
   styleUrl: './listings-admin-page.component.scss',

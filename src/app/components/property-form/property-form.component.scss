@@ -3,6 +3,105 @@
   min-width: 0;
 }
 
+.estate-field {
+  grid-column: 1 / -1;
+}
+
+.location-confirmation {
+  box-sizing: border-box;
+  width: min(33rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--white);
+  color: var(--gray-900);
+  box-shadow: var(--shadow-card);
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.location-confirmation::backdrop {
+  background: rgb(25 46 37 / 42%);
+}
+
+.location-confirmation-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.location-confirmation-heading h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.2rem;
+}
+
+.location-confirmation-heading p {
+  margin: 0;
+  color: var(--gray-600);
+  font-size: 0.85rem;
+}
+
+.location-confirmation-icon {
+  display: grid;
+  flex: 0 0 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+
+.location-changes {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1.2rem 0;
+}
+
+.location-change {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.55rem;
+}
+
+.location-change dt {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.location-change dd {
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-md);
+  background: var(--gray-50);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.location-change dd small {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: var(--gray-600);
+}
+
+.location-change .location-proposed {
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .location-confirmation[open] {
+    animation: location-confirmation-in 180ms ease-out;
+  }
+}
+
+@keyframes location-confirmation-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
 .property-crud-page {
   display: grid;
   gap: 0.8rem;

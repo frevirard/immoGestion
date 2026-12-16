@@ -3,6 +3,11 @@ import { inject, Injectable } from '@angular/core';
 import { API_BASE_URL } from './api.config';
 import {
   AppState,
+  Estate,
+  EstateDocument,
+  EstateInput,
+  WhatsAppMessage,
+  WhatsAppSettings,
   ExpenseAttachment,
   LeaseContract,
   ListingInput,
@@ -18,6 +23,7 @@ import {
   PropertyUnit,
   RegisterInput,
   RentPayment,
+  RentPeriodicity,
   Tenant,
   TenantInput,
   User,
@@ -28,7 +34,7 @@ import {
   VerificationRequestInput,
 } from './models';
 
-type PropertyInput = Omit<PropertyUnit, 'id' | 'createdAt' | 'tenantId'>;
+type PropertyInput = Omit<PropertyUnit, 'id' | 'createdAt' | 'tenantId' | 'reference' | 'ownerId'>;
 
 @Injectable({ providedIn: 'root' })
 export class ImmoApiService {
@@ -38,6 +44,52 @@ export class ImmoApiService {
 
   getState() {
     return this.http.get<AppState>(`${this.baseUrl}/app-state`);
+  }
+
+  getWhatsAppSettings() {
+    return this.http.get<WhatsAppSettings>(`${this.baseUrl}/whatsapp/settings`);
+  }
+
+  setWhatsAppEnabled(enabled: boolean) {
+    return this.http.put<WhatsAppSettings>(`${this.baseUrl}/whatsapp/settings`, { enabled });
+  }
+
+  getWhatsAppMessages() {
+    return this.http.get<WhatsAppMessage[]>(`${this.baseUrl}/whatsapp/messages`);
+  }
+
+  getEstates() {
+    return this.http.get<Estate[]>(`${this.baseUrl}/estates`);
+  }
+
+  getEstateFilterOptions() {
+    return this.http.get<Pick<Estate, 'id' | 'name'>[]>(`${this.baseUrl}/estates/filter-options`);
+  }
+
+  saveEstate(input: EstateInput, id?: string) {
+    const url = `${this.baseUrl}/estates`;
+    return id ? this.http.put<Estate>(`${url}/${id}`, input) : this.http.post<Estate>(url, input);
+  }
+
+  deleteEstate(id: string) {
+    return this.http.delete<void>(`${this.baseUrl}/estates/${id}`);
+  }
+
+  getEstateDocuments(id: string) {
+    return this.http.get<EstateDocument[]>(`${this.baseUrl}/estates/${id}/documents`);
+  }
+
+  uploadEstateDocument(id: string, file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<EstateDocument>(`${this.baseUrl}/estates/${id}/documents`, body);
+  }
+
+  getEstateDocument(id: string, documentId: string, preview = false) {
+    return this.http.get(`${this.baseUrl}/estates/${id}/documents/${documentId}`, {
+      params: { preview },
+      responseType: 'blob',
+    });
   }
 
   register(input: RegisterInput) {
@@ -150,10 +202,13 @@ export class ImmoApiService {
     );
   }
 
-  assignTenantToProperty(propertyId: string, tenantId: string, replaceCurrent = false) {
+  assignTenantToProperty(
+    propertyId: string, tenantId: string, replaceCurrent = false, rentPeriodicity?: RentPeriodicity,
+  ) {
     return this.http.put<Tenant>(
-      `${this.baseUrl}/properties/${propertyId}/tenant?replaceCurrent=${replaceCurrent}`,
+      `${this.baseUrl}/properties/${propertyId}/tenant`,
       { id: tenantId },
+      { params: { replaceCurrent, ...(rentPeriodicity ? { rentPeriodicity } : {}) } },
     );
   }
 

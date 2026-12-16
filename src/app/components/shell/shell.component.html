@@ -1,25 +1,28 @@
 <div class="app-shell" [class.menu-open]="isMenuOpen()">
   <header class="app-navbar">
     <div class="brand-mark">
-      <span>TH</span>
+      <img src="togo-habitat-logo.png" alt="" width="44" height="44" />
       <div>
         <strong>Togo Habitat</strong>
         <small>Gestion locative</small>
       </div>
     </div>
 
-    <button
-      class="menu-toggle"
-      type="button"
-      aria-label="Ouvrir ou fermer le menu"
-      [attr.aria-expanded]="isMenuOpen()"
-      [class.open]="isMenuOpen()"
-      (click)="toggleMenu()"
-    >
-      <span></span>
-      <span></span>
-      <span></span>
-    </button>
+    <div class="navbar-controls">
+      <app-workspace-switcher area="management" />
+      <button
+        class="menu-toggle"
+        type="button"
+        aria-label="Ouvrir ou fermer le menu"
+        [attr.aria-expanded]="isMenuOpen()"
+        [class.open]="isMenuOpen()"
+        (click)="toggleMenu()"
+      >
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
 
     <div class="navbar-actions">
       <nav class="navbar-menu-nav" aria-label="Navigation principale mobile">
@@ -27,6 +30,7 @@
           <button
             type="button"
             [class.active]="activePage() === item.id"
+            [attr.aria-current]="activePage() === item.id ? 'page' : null"
             (click)="setPage(item.id)"
           >
             <app-lucide-icon [name]="navIcon(item.id)" />
@@ -62,6 +66,7 @@
         <button
           type="button"
           [class.active]="activePage() === item.id"
+          [attr.aria-current]="activePage() === item.id ? 'page' : null"
           (click)="setPage(item.id)"
         >
           <strong>{{ item.label }}</strong>
@@ -72,17 +77,18 @@
   </aside>
 
   <main class="workspace">
-    @if (activePage() !== 'properties') {
+    @if (activePage() !== 'properties' && activePage() !== 'dashboard') {
     <section class="topbar">
       <div>
-        <p class="eyebrow">Du spécifique au standard</p>
+        @if (activePage() !== 'tenants' && activePage() !== 'expenses' && activePage() !== 'estates') {
+          <p class="eyebrow">Du spécifique au standard</p>
+        }
         <h1>
           @switch (activePage()) {
-            @case ('dashboard') { Tableau de bord }
-            @case ('properties') { Biens immobiliers }
+            @case ('estates') { Bien }
             @case ('collections') { Encaissements }
             @case ('expenses') { Dépenses }
-            @case ('add-property') { Ajouter un bien }
+            @case ('add-property') { Ajouter un lot }
             @case ('managers') { Gérants }
             @case ('tenants') { Locataires }
             @case ('listings') { Annonces }
@@ -99,6 +105,11 @@
     @switch (activePage()) {
       @case ('dashboard') {
         <app-dashboard />
+      }
+      @case ('estates') {
+        @if (isAdmin()) {
+          <app-estates-page />
+        }
       }
       @case ('properties') {
         <app-properties-page

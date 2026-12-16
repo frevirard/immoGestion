@@ -70,10 +70,47 @@ export interface PropertyOwner {
   address?: string;
 }
 
+export interface WhatsAppSettings {
+  enabled: boolean;
+  configured: boolean;
+}
+
+export interface WhatsAppMessage {
+  id: string;
+  recipientName: string;
+  phone: string | null;
+  text: string;
+  status: 'QUEUED' | 'SENDING' | 'ACCEPTED' | 'SIMULATED' | 'INVALID_RECIPIENT' | 'FAILED';
+  createdAt: string;
+  detail: string | null;
+}
+
+export interface EstateInput {
+  name: string;
+  address: string;
+  city: string;
+  district: string;
+  area: number | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface Estate extends EstateInput {
+  id: string;
+}
+
+export interface EstateDocument {
+  id: string;
+  name: string;
+  contentType: string;
+  size: number;
+}
+
 export interface PropertyUnit {
   id: string;
   reference: string;
   address: string;
+  city?: string;
   district: string;
   category: string;
   bedroomCount: number;
@@ -82,11 +119,13 @@ export interface PropertyUnit {
   hasPrivateShower: boolean;
   hasKitchen: boolean;
   hasBalcony: boolean;
+  hasGarage?: boolean;
   rent: number;
   deposit: number;
   charges: number;
   managerId?: string;
   ownerId?: string;
+  estateId?: string | null;
   tenantId?: string;
   notes?: string;
   createdAt: string;
@@ -120,12 +159,15 @@ export interface LeaseContract {
   updatedAt: string;
 }
 
+export type RentPeriodicity = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL';
+
 export interface OccupancyRecord {
   id: string;
   propertyId: string;
   tenantId: string;
   tenantName: string;
   startedAt: string;
+  rentPeriodicity?: RentPeriodicity;
   endedAt?: string;
   createdAt: string;
 }
@@ -161,6 +203,8 @@ export interface RentPaymentSnapshot {
 }
 
 export interface RentHistoryPoint extends RentPaymentSnapshot {
+  dueDate: string;
+  recordedExpectedAmount?: number;
   tenantId: string;
   tenantName: string;
   occupancyId: string;

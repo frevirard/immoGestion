@@ -45,10 +45,13 @@
   object-fit: cover;
 }
 
-.admin-listing-cover span {
-  color: var(--gold-pale);
-  font-family: var(--font-title);
-  font-size: 1.5rem;
+.admin-listing-cover .brand-placeholder {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--white);
+  object-fit: contain;
 }
 
 .admin-listing-main {
@@ -159,10 +162,6 @@
 .admin-listing-cover {
   border-radius: 14px;
   background: var(--brand-500);
-}
-
-.admin-listing-cover span {
-  color: var(--white);
 }
 
 .admin-listing-main h3 {

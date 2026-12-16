@@ -1,22 +1,17 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { AnimatedNumberComponent } from '../animated-number.component';
+import { TableView, TablePaginationComponent, TableSortHeaderComponent } from '../table-view';
+import { propertyLocation } from '../../property-location';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ImmoApiService } from '../../immo-api.service';
 import { ImmoStore } from '../../immo-store';
-import { ExpenseCategory, PropertyExpense, PropertyUnit, RentHistoryPoint } from '../../models';
+import { Estate, ExpenseCategory, PropertyExpense, PropertyUnit, RentHistoryPoint } from '../../models';
 import { LucideIconComponent } from '../lucide-icon.component';
+import { LocationBreakdownComponent } from './location-breakdown.component';
+import { localRentDate } from '../../rent-schedule';
+import { downloadDashboardWorkbook } from './dashboard-export';
 
-type DashboardTab = 'table' | 'charts' | 'expenses';
-
-interface DashboardStats {
-  total: number;
-  occupied: number;
-  available: number;
-  monthlyExpectedAmount: number;
-  historicalExpectedAmount: number;
-  collectedAmount: number;
-  deductedFromDeposit: number;
-  remainingAmount: number;
-  expenseAmount: number;
-  netCollectedAmount: number;
-}
+type DashboardTab = 'table' | 'charts' | 'expenses' | 'locations';
 
 interface DashboardRentEntry {
   property: PropertyUnit;
@@ -38,10 +33,10 @@ interface DashboardAgentSummary {
 
 interface DashboardManagerRentDetail {
   key: string;
-  propertyReference: string;
+  propertyLocationLabel: string;
   propertyCategory: string;
   tenantName: string;
-  month: string;
+  dueDate: string;
   expectedAmount: number;
   collectedAmount: number;
   deductedFromDeposit: number;
@@ -87,54 +82,153 @@ interface FinancialRatioItem {
   percent: number;
 }
 
-const DASHBOARD_PAGE_SIZE = 5;
+type ChartSelection =
+  | { kind: 'rent'; key: BreakdownItem['key']; label: string }
+  | { kind: 'manager' | 'month'; key: string; label: string }
+  | { kind: 'expense'; group?: 'category' | 'property' | 'manager'; key?: string; label: string };
 
 @Component({
   selector: 'app-dashboard',
-  imports: [LucideIconComponent],
+  imports: [AnimatedNumberComponent, TablePaginationComponent, TableSortHeaderComponent, LucideIconComponent, LocationBreakdownComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
-export class DashboardComponent {
+export class DashboardComponent implements OnInit {
+  private readonly api = inject(ImmoApiService);
+  readonly agentsTable = new TableView(() => this.rentSummaries(), {
+    'Agent': (row) => row.managerName,
+    'Lots loués': (row) => row.occupiedCount,
+    'Attendu': (row) => row.expectedAmount,
+    'Encaissé': (row) => row.collectedAmount,
+    'Déduit caution': (row) => row.deductedFromDeposit,
+    'Impayés': (row) => row.unpaidRentCount,
+    'Reste': (row) => row.remainingAmount,
+  });
+
+  readonly agentDetailTable = new TableView(() => this.selectedManagerDetail()?.entries ?? [], {
+    'Mois': (row) => row.dueDate,
+    'Lot': (row) => row.propertyLocationLabel,
+    'Locataire': (row) => row.tenantName,
+    'Attendu': (row) => row.expectedAmount,
+    'Encaissé': (row) => row.collectedAmount,
+    'Déduit': (row) => row.deductedFromDeposit,
+    'Reste': (row) => row.remainingAmount,
+    'Statut': (row) => this.rentStatusLabel(row),
+  });
+
+  readonly chartExpensesTable = new TableView(() => this.chartExpenseDetails(), {
+    'Date': (row) => row.expenseDate,
+    'Lot': (row) => this.expensePropertyLabel(row.propertyId),
+    'Catégorie': (row) => this.expenseCategoryLabel(row.category),
+    'Montant': (row) => row.amount,
+  });
+
+  readonly chartRentsTable = new TableView(() => this.chartRentDetails(), {
+    'Échéance': (row) => row.point.dueDate || row.point.month,
+    'Lot': (row) => this.propertyLocation(row.property),
+    'Locataire': (row) => row.point.tenantName,
+    'Montant dû': (row) => row.point.expectedAmount,
+    'Encaissé': (row) => row.point.paidAmount,
+    'Caution déduite': (row) => row.point.deductionAmount,
+    'Reste à percevoir': (row) => row.point.remainingAmount,
+  });
+
   readonly store = inject(ImmoStore);
 
-  readonly activeTab = signal<DashboardTab>('table');
+  readonly activeTab = signal<DashboardTab>('charts');
+  readonly tabs = [
+    { key: 'charts', label: 'Graphiques' },
+    { key: 'locations', label: 'Villes et quartiers' },
+    { key: 'expenses', label: 'Dépenses' },
+    { key: 'table', label: 'Tableau' },
+  ] as const;
   readonly startDate = signal(startOfYearDate());
   readonly endDate = signal(todayDate());
-  readonly tablePage = signal(1);
   readonly selectedManagerId = signal<string | null>(null);
-  readonly isPeriodFilterOpen = signal(false);
-
-  readonly globalStats = computed<DashboardStats>(() => {
-    const properties = this.store.visibleProperties();
-    const occupied = properties.filter((property) => Boolean(property.tenantId));
-    const history = properties.flatMap((property) =>
-      this.store.rentHistoryForProperty(property.id, currentMonth()),
+  readonly areFiltersOpen = signal(false);
+  readonly exporting = signal(false);
+  readonly exportError = signal('');
+  readonly chartSelection = signal<ChartSelection | null>(null);
+  readonly propertyLocation = propertyLocation;
+  readonly agentFilter = signal('');
+  readonly cityFilter = signal('');
+  readonly siteFilter = signal('');
+  readonly unassignedEstate = 'unassigned';
+  readonly estateFilter = signal<string[]>([this.unassignedEstate]);
+  readonly estateOptions = signal<Pick<Estate, 'id' | 'name'>[]>([]);
+  readonly estateOptionsError = signal(false);
+  readonly estateFilterLabel = computed(() => {
+    const ids = this.estateFilter();
+    if (!ids.length) return 'Tous les lots';
+    if (ids.includes(this.unassignedEstate)) return 'Lots non rattachés';
+    return ids.length === 1
+      ? this.estateOptions().find((estate) => estate.id === ids[0])?.name ?? '1 bien sélectionné'
+      : `${ids.length} biens sélectionnés`;
+  });
+  readonly unpaidOnly = signal(false);
+  readonly hasFilters = computed(() =>
+    Boolean(this.agentFilter() || this.cityFilter() || this.siteFilter() ||
+      !this.estateFilter().includes(this.unassignedEstate) || this.unpaidOnly()),
+  );
+  readonly agentOptions = computed(() => {
+    const assigned = new Set(this.store.visibleProperties().map((property) => property.managerId));
+    return this.store.managers()
+      .filter((agent) => assigned.has(agent.id))
+      .sort((first, second) => first.name.localeCompare(second.name, 'fr'));
+  });
+  private readonly agentProperties = computed(() => this.store.visibleProperties().filter(
+    (property) => !this.agentFilter() || property.managerId === this.agentFilter(),
+  ));
+  readonly cityOptions = computed(() => this.locationOptions(this.agentProperties(), 'city', 'Ville non renseignée'));
+  private readonly cityProperties = computed(() => this.agentProperties().filter(
+    (property) => !this.cityFilter() || this.locationKey(property.city) === this.cityFilter(),
+  ));
+  readonly siteOptions = computed(() => this.locationOptions(this.cityProperties(), 'district', 'Quartier/Site non renseigné'));
+  private readonly matchingProperties = computed(() => {
+    const sites = this.siteFilter();
+    const estates = this.estateFilter();
+    return this.cityProperties().filter((property) =>
+      (!sites || this.locationKey(property.district) === sites) &&
+      (!estates.length || estates.includes(property.estateId || this.unassignedEstate)),
     );
-    const expenseAmount = this.store.visibleExpenses().reduce(
-      (total, expense) => total + expense.amount,
-      0,
-    );
-    const collectedAmount = history.reduce((total, point) => total + point.paidAmount, 0);
+  });
+  readonly filteredProperties = computed(() => {
+    if (!this.unpaidOnly()) return this.matchingProperties();
+    const unpaidIds = new Set(this.filteredRentEntries().map(({ property }) => property.id));
+    return this.matchingProperties().filter((property) => unpaidIds.has(property.id));
+  });
+  private readonly matchingExpenses = computed(() => {
+    const propertyIds = new Set(this.filteredProperties().map((property) => property.id));
+    return this.store.visibleExpenses().filter((expense) => propertyIds.has(expense.propertyId));
+  });
 
+  readonly portfolio = computed(() => {
+    const properties = this.filteredProperties();
+    const occupied = properties.filter((property) => Boolean(property.tenantId)).length;
     return {
       total: properties.length,
-      occupied: occupied.length,
-      available: properties.length - occupied.length,
-      monthlyExpectedAmount: occupied.reduce((total, property) => total + property.rent, 0),
-      historicalExpectedAmount: history.reduce((total, point) => total + point.expectedAmount, 0),
-      collectedAmount,
-      deductedFromDeposit: history.reduce((total, point) => total + point.deductionAmount, 0),
-      remainingAmount: history.reduce((total, point) => total + point.remainingAmount, 0),
-      expenseAmount,
-      netCollectedAmount: collectedAmount - expenseAmount,
+      occupied,
+      available: properties.length - occupied,
+      occupancyRate: this.barPercent(occupied, properties.length),
     };
   });
 
+  async exportDashboard(): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    this.exportError.set('');
+    try {
+      await downloadDashboardWorkbook(this.store, localRentDate(), (category) => this.expenseCategoryLabel(category));
+    } catch {
+      this.exportError.set('Impossible de télécharger le fichier Excel. Réessaie dans un instant.');
+    } finally {
+      this.exporting.set(false);
+    }
+  }
+
   readonly filteredExpenses = computed(() => {
     const { startDate, endDate } = this.normalizedPeriodDates();
-    return this.store
-      .visibleExpenses()
+    return this.matchingExpenses()
       .filter((expense) => expense.expenseDate >= startDate && expense.expenseDate <= endDate);
   });
 
@@ -159,9 +253,7 @@ export class DashboardComponent {
   readonly expensesByProperty = computed(() =>
     this.groupExpenses(
       (expense) => expense.propertyId,
-      (propertyId) =>
-        this.store.visibleProperties().find((property) => property.id === propertyId)?.reference ??
-        'Bien inconnu',
+      (propertyId) => propertyLocation(this.store.visibleProperties().find((property) => property.id === propertyId)),
     ),
   );
 
@@ -182,12 +274,13 @@ export class DashboardComponent {
   );
 
   readonly filteredRentEntries = computed<DashboardRentEntry[]>(() => {
-    const { startMonth, endMonth } = this.normalizedPeriodMonths();
+    const { startDate, endDate } = this.normalizedPeriodDates();
 
-    return this.store.visibleProperties().flatMap((property) =>
+    return this.matchingProperties().flatMap((property) =>
       this.store
-        .rentHistoryForProperty(property.id, endMonth)
-        .filter((point) => point.month >= startMonth && point.month <= endMonth)
+        .rentHistoryForProperty(property.id, endDate)
+        .filter((point) => point.dueDate >= startDate && point.dueDate <= endDate
+          && (!this.unpaidOnly() || point.remainingAmount > 0))
         .map((point) => ({ property, point })),
     );
   });
@@ -198,7 +291,7 @@ export class DashboardComponent {
       user?.role === 'MANAGER'
         ? this.store.managers().filter((manager) => manager.id === user.id)
         : this.store.managers();
-    const properties = this.store.visibleProperties();
+    const properties = this.filteredProperties();
     const entries = this.filteredRentEntries();
 
     return managers
@@ -237,45 +330,52 @@ export class DashboardComponent {
           unpaidRentCount,
         };
       })
+      .filter((summary) => !this.hasFilters() || summary.assignedCount > 0)
       .sort((first, second) => {
         const amountDelta = second.remainingAmount - first.remainingAmount;
         return amountDelta || first.managerName.localeCompare(second.managerName);
       });
   });
 
-  readonly totalTablePages = computed(() =>
-    Math.max(1, Math.ceil(this.rentSummaries().length / DASHBOARD_PAGE_SIZE)),
-  );
-
-  readonly currentTablePage = computed(() =>
-    Math.min(Math.max(1, this.tablePage()), this.totalTablePages()),
-  );
-
-  readonly paginatedRentSummaries = computed(() => {
-    const start = (this.currentTablePage() - 1) * DASHBOARD_PAGE_SIZE;
-    return this.rentSummaries().slice(start, start + DASHBOARD_PAGE_SIZE);
-  });
-
-  readonly visibleTablePages = computed(() => {
-    const total = this.totalTablePages();
-    const current = this.currentTablePage();
-    const end = Math.min(total, Math.max(5, current + 2));
-    const start = Math.max(1, Math.min(current - 2, end - 4));
-
-    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
-  });
-
   readonly periodStats = computed(() => {
-    const summaries = this.rentSummaries();
-    return {
-      expectedAmount: summaries.reduce((total, summary) => total + summary.expectedAmount, 0),
-      collectedAmount: summaries.reduce((total, summary) => total + summary.collectedAmount, 0),
-      deductedFromDeposit: summaries.reduce(
-        (total, summary) => total + summary.deductedFromDeposit,
-        0,
-      ),
-      remainingAmount: summaries.reduce((total, summary) => total + summary.remainingAmount, 0),
-    };
+    return this.filteredRentEntries().reduce((totals, { point }) => ({
+      expectedAmount: totals.expectedAmount + point.expectedAmount,
+      collectedAmount: totals.collectedAmount + point.paidAmount,
+      deductedFromDeposit: totals.deductedFromDeposit + point.deductionAmount,
+      remainingAmount: totals.remainingAmount + point.remainingAmount,
+    }), { expectedAmount: 0, collectedAmount: 0, deductedFromDeposit: 0, remainingAmount: 0 });
+  });
+
+  readonly chartRentDetails = computed(() => {
+    const selection = this.chartSelection();
+    if (!selection || selection.kind === 'expense') {
+      return [];
+    }
+    return this.filteredRentEntries().filter(({ property, point }) => {
+      switch (selection.kind) {
+        case 'month': return point.month === selection.key;
+        case 'manager': return property.managerId === selection.key && point.remainingAmount > 0;
+        case 'rent':
+          return ({
+            collected: point.paidAmount,
+            deducted: point.deductionAmount,
+            remaining: point.remainingAmount,
+          })[selection.key] > 0;
+      }
+    });
+  });
+
+  readonly chartExpenseDetails = computed(() => {
+    const selection = this.chartSelection();
+    if (selection?.kind !== 'expense') return [];
+    return this.filteredExpenses().filter((expense) => {
+      switch (selection.group) {
+        case 'category': return expense.category === selection.key;
+        case 'property': return expense.propertyId === selection.key;
+        case 'manager': return (expense.managerId || 'unassigned') === selection.key;
+        default: return true;
+      }
+    });
   });
 
   readonly financialRatio = computed<FinancialRatioItem[]>(() => {
@@ -340,10 +440,10 @@ export class DashboardComponent {
       .filter((entry) => entry.property.managerId === managerId)
       .map<DashboardManagerRentDetail>((entry) => ({
         key: `${entry.property.id}-${entry.point.occupancyId}-${entry.point.month}`,
-        propertyReference: entry.property.reference,
+        propertyLocationLabel: propertyLocation(entry.property),
         propertyCategory: entry.property.category,
         tenantName: entry.point.tenantName,
-        month: entry.point.month,
+        dueDate: entry.point.dueDate,
         expectedAmount: entry.point.expectedAmount,
         collectedAmount: entry.point.paidAmount,
         deductedFromDeposit: entry.point.deductionAmount,
@@ -353,8 +453,8 @@ export class DashboardComponent {
         comment: entry.point.comment,
       }))
       .sort((first, second) => {
-        const monthDelta = second.month.localeCompare(first.month);
-        return monthDelta || first.propertyReference.localeCompare(second.propertyReference);
+        const dateDelta = second.dueDate.localeCompare(first.dueDate);
+        return dateDelta || first.propertyLocationLabel.localeCompare(second.propertyLocationLabel);
       });
 
     return {
@@ -369,7 +469,7 @@ export class DashboardComponent {
 
   readonly statusBreakdown = computed<BreakdownItem[]>(() => {
     const stats = this.periodStats();
-    const total = Math.max(stats.expectedAmount, 0);
+    const total = stats.collectedAmount + stats.deductedFromDeposit + stats.remainingAmount;
 
     return [
       {
@@ -434,15 +534,130 @@ export class DashboardComponent {
   });
 
   readonly maxTrendAmount = computed(() =>
-    Math.max(...this.monthlyTrend().map((point) => point.expectedAmount), 1),
+    Math.max(1, ...this.monthlyTrend().map((point) =>
+      Math.max(point.expectedAmount, point.collectedAmount, point.deductedFromDeposit, point.remainingAmount),
+    )),
   );
 
   setActiveTab(tab: DashboardTab): void {
+    this.chartSelection.set(null);
     this.activeTab.set(tab);
   }
 
-  togglePeriodFilter(): void {
-    this.isPeriodFilterOpen.update((isOpen) => !isOpen);
+  showChartDetails(selection: ChartSelection): void {
+    this.chartSelection.set(selection);
+    this.chartExpensesTable.goTo(1);
+    this.chartRentsTable.goTo(1);
+    requestAnimationFrame(() => {
+      const detail = document.getElementById('dashboard-chart-detail');
+      detail?.focus({ preventScroll: true });
+      detail?.scrollIntoView?.({ block: 'nearest' });
+    });
+  }
+
+  showFinancialDetails(item: FinancialRatioItem): void {
+    this.showChartDetails(item.key === 'expenses'
+      ? { kind: 'expense', label: item.label }
+      : { kind: 'rent', key: item.key, label: item.label });
+  }
+
+  selectDonutSegment(event: MouseEvent): void {
+    const items = this.financialRatio();
+    const total = items.reduce((sum, item) => sum + item.amount, 0);
+    if (!total) return;
+    if (event.detail === 0) {
+      const first = items.find((item) => item.amount > 0);
+      if (first) this.showFinancialDetails(first);
+      return;
+    }
+    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = event.clientX - bounds.left - bounds.width / 2;
+    const y = event.clientY - bounds.top - bounds.height / 2;
+    if (Math.hypot(x, y) > bounds.width / 2) return;
+    const position = ((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1) * total;
+    let running = 0;
+    const selected = items.find((item) => (running += item.amount) > position);
+    if (selected) this.showFinancialDetails(selected);
+  }
+
+  expensePropertyLabel(propertyId: string): string {
+    return propertyLocation(this.store.visibleProperties().find((property) => property.id === propertyId));
+  }
+
+  toggleFilters(): void {
+    this.areFiltersOpen.update((isOpen) => !isOpen);
+  }
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const request = this.store.currentUser()?.role === 'ADMIN'
+        ? this.api.getEstates()
+        : this.api.getEstateFilterOptions();
+      const options = await firstValueFrom(request);
+      this.estateOptions.set(options
+        .map((estate) => ({
+          id: estate.id,
+          name: estate.name?.trim() ||
+            ('address' in estate && typeof estate.address === 'string' ? estate.address.trim() : '') ||
+            'Bien sans nom',
+        }))
+        .sort((first, second) => first.name.localeCompare(second.name, 'fr')));
+    } catch {
+      this.estateOptionsError.set(true);
+    }
+  }
+
+  toggleEstate(id: string, checked: boolean): void {
+    this.estateFilter.update((current) => {
+      if (!checked) return current.filter((value) => value !== id);
+      if (id === this.unassignedEstate) return [id];
+      return [...current.filter((value) => value !== this.unassignedEstate && value !== id), id];
+    });
+    this.resetFilterDetails();
+  }
+
+  setScopeFilter(event: Event, field: 'agent' | 'city' | 'site'): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const filters = { agent: this.agentFilter, city: this.cityFilter, site: this.siteFilter };
+    filters[field].set(value);
+    if (!this.cityOptions().some((city) => city.key === this.cityFilter())) this.cityFilter.set('');
+    if (!this.siteOptions().some((site) => site.key === this.siteFilter())) this.siteFilter.set('');
+    this.resetFilterDetails();
+  }
+
+  setUnpaidOnly(event: Event): void {
+    this.unpaidOnly.set((event.target as HTMLInputElement).checked);
+    this.resetFilterDetails();
+  }
+
+  resetScopeFilters(): void {
+    this.agentFilter.set('');
+    this.cityFilter.set('');
+    this.siteFilter.set('');
+    this.estateFilter.set([this.unassignedEstate]);
+    this.unpaidOnly.set(false);
+    this.resetFilterDetails();
+  }
+
+  private resetFilterDetails(): void {
+    this.resetTablePage();
+    this.selectedManagerId.set(null);
+    this.chartSelection.set(null);
+  }
+
+  private locationKey(value?: string): string {
+    return 'location:' + (value?.trim().replace(/\s+/g, ' ')
+      .normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr') ?? '');
+  }
+
+  private locationOptions(properties: PropertyUnit[], field: 'city' | 'district', emptyLabel: string) {
+    const options = new Map<string, string>();
+    for (const property of properties) {
+      const key = this.locationKey(property[field]);
+      if (!options.has(key)) options.set(key, property[field]?.trim() || emptyLabel);
+    }
+    return [...options].map(([key, label]) => ({ key, label }))
+      .sort((first, second) => first.label.localeCompare(second.label, 'fr'));
   }
 
   setStartDate(event: Event): void {
@@ -455,31 +670,14 @@ export class DashboardComponent {
     this.resetTablePage();
   }
 
-  resetPeriod(): void {
-    this.startDate.set(startOfYearDate());
-    this.endDate.set(todayDate());
-    this.resetTablePage();
-    this.isPeriodFilterOpen.set(false);
-  }
-
-  previousPage(): void {
-    this.tablePage.update((page) => Math.max(1, page - 1));
-  }
-
-  nextPage(): void {
-    this.tablePage.update((page) => Math.min(this.totalTablePages(), page + 1));
-  }
-
-  goToPage(page: number): void {
-    this.tablePage.set(Math.min(Math.max(1, page), this.totalTablePages()));
-  }
-
   resetTablePage(): void {
-    this.tablePage.set(1);
+    this.agentsTable.goTo(1);
+    this.agentDetailTable.goTo(1);
   }
 
   selectManager(managerId: string): void {
     this.selectedManagerId.set(this.selectedManagerId() === managerId ? null : managerId);
+    this.agentDetailTable.goTo(1);
   }
 
   clearSelectedManager(): void {
@@ -496,7 +694,7 @@ export class DashboardComponent {
 
   periodLabel(): string {
     const { startDate, endDate } = this.normalizedPeriodDates();
-    return `Du ${this.formatDate(startDate)} au ${this.formatDate(endDate)}`;
+    return `- ${this.formatDate(startDate)} au ${this.formatDate(endDate)}`;
   }
 
   formatMoney(amount: number): string {
@@ -595,24 +793,13 @@ export class DashboardComponent {
       : { startDate: endDate, endDate: startDate };
   }
 
-  private normalizedPeriodMonths(): { startMonth: string; endMonth: string } {
-    const { startDate, endDate } = this.normalizedPeriodDates();
-    return {
-      startMonth: startDate.slice(0, 7),
-      endMonth: endDate.slice(0, 7),
-    };
-  }
 }
 
 function todayDate(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localRentDate();
 }
 
 function startOfYearDate(): string {
   const now = new Date();
   return `${now.getFullYear()}-01-01`;
-}
-
-function currentMonth(): string {
-  return new Date().toISOString().slice(0, 7);
 }

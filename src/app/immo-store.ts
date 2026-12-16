@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
 import { AuthSessionService } from './auth-session.service';
 import { AuthTokenStore } from './auth-token.store';
@@ -12,6 +12,7 @@ import {
   ListingMessage,
   ListingStatus,
   MarketplaceListing,
+  OccupancyRecord,
   PortfolioStats,
   PropertyComment,
   PropertyCommentPhoto,
@@ -25,6 +26,7 @@ import {
   RentHistoryPoint,
   RentPayment,
   RentPaymentSnapshot,
+  RentPeriodicity,
   Tenant,
   TenantInput,
   User,
@@ -32,10 +34,11 @@ import {
   VerificationDocument,
   VerificationRequestInput,
 } from './models';
+import { localRentDate, monthsPerRent, rentDueDates } from './rent-schedule';
 
 const API_TIMEOUT_MS = 15_000;
 
-type PropertyInput = Omit<PropertyUnit, 'id' | 'createdAt' | 'tenantId'>;
+type PropertyInput = Omit<PropertyUnit, 'id' | 'createdAt' | 'tenantId' | 'reference' | 'ownerId'>;
 
 @Injectable({ providedIn: 'root' })
 export class ImmoStore {
@@ -46,6 +49,7 @@ export class ImmoStore {
   readonly state = signal<AppState>(createEmptyState());
   readonly currentUserId = signal<string | null>(null);
   private readonly loadingOperations = signal(0);
+  private readonly rentToday = signal(localRentDate());
   readonly isLoading = computed(() => this.loadingOperations() > 0);
   readonly isInitialized = signal(false);
   readonly apiError = signal('');
@@ -136,6 +140,8 @@ export class ImmoStore {
   });
 
   constructor() {
+    const timer = setInterval(() => this.rentToday.set(localRentDate()), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
     void this.initializeSession();
   }
 
@@ -300,7 +306,7 @@ export class ImmoStore {
 
   async deleteTenant(tenantId: string): Promise<void> {
     if (!this.canDeleteTenant(tenantId)) {
-      throw new Error('Impossible de supprimer un locataire déjà rattaché à un bien.');
+      throw new Error('Impossible de supprimer un locataire déjà rattaché à un lot.');
     }
 
     await firstValueFrom(this.api.deleteTenant(tenantId));
@@ -337,7 +343,7 @@ export class ImmoStore {
   async deleteProperty(propertyId: string): Promise<void> {
     if (!this.canDeleteProperty(propertyId)) {
       throw new Error(
-        'Impossible de supprimer un bien déjà rattaché à un locataire ou possédant un historique.',
+        'Impossible de supprimer un lot déjà rattaché à un locataire ou possédant un historique.',
       );
     }
 
@@ -371,9 +377,10 @@ export class ImmoStore {
     propertyId: string,
     tenantId: string,
     replaceCurrent = false,
+    rentPeriodicity?: RentPeriodicity,
   ): Promise<Tenant> {
     const tenant = await firstValueFrom(
-      this.api.assignTenantToProperty(propertyId, tenantId, replaceCurrent),
+      this.api.assignTenantToProperty(propertyId, tenantId, replaceCurrent, rentPeriodicity),
     );
     await this.refresh();
     return tenant;
@@ -386,9 +393,8 @@ export class ImmoStore {
   }
 
   isTenantAttachedToAnotherProperty(tenantId: string, propertyId?: string): boolean {
-    return this.properties().some(
-      (property) => property.tenantId === tenantId && property.id !== propertyId,
-    );
+    const assignments = this.properties().filter((property) => property.tenantId === tenantId);
+    return assignments.length > 0 && !assignments.some((property) => property.id === propertyId);
   }
 
   async markRentPaid(
@@ -670,26 +676,16 @@ export class ImmoStore {
   }
 
   rentSnapshotForProperty(property: PropertyUnit, month: string): RentPaymentSnapshot {
-    const payment = this.state().payments.find(
-      (candidate) => candidate.propertyId === property.id && candidate.month === month,
-    );
-    const expectedAmount = property.tenantId ? property.rent : 0;
-    const paidAmount = payment?.paidAmount ?? 0;
-    const deductionAmount = payment?.deductionAmount ?? 0;
-    const remainingAmount = Math.max(expectedAmount - paidAmount - deductionAmount, 0);
-
-    return {
+    return this.rentHistoryForProperty(property.id, month).find(
+      (point) => point.month === month && point.tenantId === property.tenantId,
+    ) ?? {
       propertyId: property.id,
       month,
-      expectedAmount,
-      paidAmount,
-      deductionAmount,
-      remainingAmount,
-      status: payment?.status ?? 'PENDING',
-      paymentId: payment?.id,
-      paidAt: payment?.paidAt,
-      comment: payment?.comment,
-      updatedAt: payment?.updatedAt,
+      expectedAmount: 0,
+      paidAmount: 0,
+      deductionAmount: 0,
+      remainingAmount: 0,
+      status: 'PENDING',
     };
   }
 
@@ -705,28 +701,57 @@ export class ImmoStore {
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   }
 
-  rentHistoryForProperty(propertyId: string, throughMonth = currentMonth()): RentHistoryPoint[] {
+  rentHistoryForProperty(propertyId: string, through?: string): RentHistoryPoint[] {
     const property = this.state().properties.find((candidate) => candidate.id === propertyId);
 
     if (!property) {
       return [];
     }
 
-    return this.occupancyHistoryForProperty(propertyId).flatMap((occupancy) => {
-      const endMonth = occupancy.endedAt ? occupancy.endedAt.slice(0, 7) : throughMonth;
-      return monthRange(occupancy.startedAt.slice(0, 7), endMonth).map((month) => {
-        const payment = this.state().payments.find(
-          (candidate) =>
-            candidate.propertyId === propertyId &&
-            candidate.tenantId === occupancy.tenantId &&
-            candidate.month === month,
-        );
+    const today = this.rentToday();
+    const requestedEnd = through?.length === 7 ? through + '-31' : through;
+    const limit = requestedEnd && requestedEnd < today ? requestedEnd : today;
+    const occupancies = this.occupancyHistoryForProperty(propertyId);
+    const tenant = this.getTenantForProperty(property);
+    if (tenant?.startDate && !occupancies.some((occupancy) => !occupancy.endedAt)) {
+      occupancies.push({
+        id: propertyId,
+        propertyId,
+        tenantId: tenant.id,
+        tenantName: tenant.fullName,
+        startedAt: tenant.startDate,
+        createdAt: tenant.startDate,
+      } satisfies OccupancyRecord);
+    }
 
-        const expectedAmount = payment?.expectedAmount ?? property.rent;
+    const payments = this.paymentHistoryForProperty(propertyId);
+    return occupancies.flatMap((occupancy) => {
+      const end = occupancy.endedAt && occupancy.endedAt < limit ? occupancy.endedAt : limit;
+      const months = monthsPerRent(occupancy.rentPeriodicity);
+      const dueByMonth = new Map(
+        rentDueDates(occupancy.startedAt, end, months).map((dueDate) => [dueDate.slice(0, 7), dueDate]),
+      );
+      const firstForTenant = occupancies.find((record) => record.tenantId === occupancy.tenantId) === occupancy;
+      const recorded = payments.filter((payment) =>
+        payment.tenantId === occupancy.tenantId &&
+        (firstForTenant || payment.month >= occupancy.startedAt.slice(0, 7)) &&
+        payment.month <= end.slice(0, 7),
+      );
+      const paymentByMonth = new Map(recorded.map((payment) => [payment.month, payment]));
+      const monthsWithActivity = new Set([...dueByMonth.keys(), ...paymentByMonth.keys()]);
+
+      return [...monthsWithActivity].flatMap<RentHistoryPoint>((month) => {
+        const payment = paymentByMonth.get(month);
+        const dueDate = dueByMonth.get(month);
         const paidAmount = payment?.paidAmount ?? 0;
         const deductionAmount = payment?.deductionAmount ?? 0;
+        const date = dueDate ?? (payment?.paidAt?.slice(0, 10) || month + '-01');
+        if (!dueDate && (date > limit || paidAmount + deductionAmount <= 0)) {
+          return [];
+        }
+        const expectedAmount = dueDate ? property.rent * months : 0;
 
-        return {
+        return [{
           propertyId,
           tenantId: occupancy.tenantId,
           tenantName: occupancy.tenantName,
@@ -734,7 +759,9 @@ export class ImmoStore {
           startedAt: occupancy.startedAt,
           endedAt: occupancy.endedAt,
           month,
+          dueDate: date,
           expectedAmount,
+          recordedExpectedAmount: payment?.expectedAmount,
           paidAmount,
           deductionAmount,
           remainingAmount: Math.max(expectedAmount - paidAmount - deductionAmount, 0),
@@ -743,9 +770,9 @@ export class ImmoStore {
           paidAt: payment?.paidAt,
           comment: payment?.comment,
           updatedAt: payment?.updatedAt,
-        };
+        }];
       });
-    });
+    }).sort((first, second) => first.dueDate.localeCompare(second.dueDate));
   }
 
   commentsForProperty(propertyId: string): PropertyComment[] {
@@ -796,6 +823,7 @@ export class ImmoStore {
     if (property.hasPrivateShower) pieces.push('douche privée');
     if (property.hasKitchen) pieces.push('cuisine');
     if (property.hasBalcony) pieces.push('balcon');
+    if (property.hasGarage) pieces.push('garage');
 
     return pieces.join(' + ');
   }
@@ -891,21 +919,4 @@ function isListingBoostActive(listing: MarketplaceListing): boolean {
 function currentMonth(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function monthRange(start: string, end: string): string[] {
-  const months: string[] = [];
-  const [startYear, startMonth] = start.split('-').map(Number);
-  const [endYear, endMonth] = end.split('-').map(Number);
-  let cursor = startYear * 12 + startMonth - 1;
-  const limit = endYear * 12 + endMonth - 1;
-
-  while (cursor <= limit) {
-    const year = Math.floor(cursor / 12);
-    const month = (cursor % 12) + 1;
-    months.push(`${year}-${String(month).padStart(2, '0')}`);
-    cursor += 1;
-  }
-
-  return months;
 }

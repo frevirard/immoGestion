@@ -12,7 +12,7 @@
         <h2 id="collection-dialog-title">
           {{ mode === 'collect' ? 'Encaisser un loyer' : 'Modifier l’encaissement' }}
         </h2>
-        <p>{{ property.reference }} · {{ formatMonth(point.month) }} · {{ point.tenantName }}</p>
+        <p>{{ propertyLocation(property) }} · {{ formatDate(point.dueDate) }} · {{ point.tenantName }}</p>
       </div>
       <button
         class="icon-action"
@@ -28,7 +28,7 @@
 
     <div class="collection-summary" aria-label="Résumé de l’échéance">
       <div>
-        <span>Mensualité</span>
+        <span>Montant de l’échéance</span>
         <strong>{{ formatMoney(point.expectedAmount) }}</strong>
       </div>
       <div>

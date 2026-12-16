@@ -1,7 +1,7 @@
 @if (!store.isInitialized()) {
   <main class="app-bootstrap-screen" role="status" aria-live="polite" aria-label="Ouverture de l’application">
     <div class="app-bootstrap-card">
-      <div class="app-bootstrap-brand" aria-hidden="true">TH</div>
+      <img class="app-bootstrap-brand" src="togo-habitat-logo.png" alt="" width="44" height="44" />
       <div class="app-bootstrap-copy">
         <strong>Togo Habitat</strong>
         <span>Préparation de ton espace…</span>
@@ -17,13 +17,11 @@
     </div>
   }
 
-  @if (store.currentUser(); as user) {
-    @if (user.role === 'USER') {
-      <app-user-portal />
-    } @else {
-      <app-shell />
-    }
-  } @else {
-    <app-login />
+  @if (resetToken()) {
+    <app-login [resetToken]="resetToken()" (resetClosed)="closeReset($event)" />
+  } @else if (!store.currentUser()) {
+    <app-login [passwordResetCompleted]="passwordResetCompleted()" />
+  } @else if (canShowWorkspace()) {
+    <router-outlet />
   }
 }

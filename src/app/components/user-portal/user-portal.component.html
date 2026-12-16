@@ -1,25 +1,28 @@
 <div class="app-shell marketplace-shell" [class.menu-open]="isMenuOpen()">
   <header class="app-navbar">
     <div class="brand-mark">
-      <span>TH</span>
+      <img src="togo-habitat-logo.png" alt="" width="44" height="44" />
       <div>
         <strong>Togo Habitat</strong>
         <small>Annonces immobilières</small>
       </div>
     </div>
 
-    <button
-      class="menu-toggle"
-      type="button"
-      aria-label="Ouvrir ou fermer le menu"
-      [attr.aria-expanded]="isMenuOpen()"
-      [class.open]="isMenuOpen()"
-      (click)="toggleMenu()"
-    >
-      <span></span>
-      <span></span>
-      <span></span>
-    </button>
+    <div class="navbar-controls">
+      <app-workspace-switcher area="portal" />
+      <button
+        class="menu-toggle"
+        type="button"
+        aria-label="Ouvrir ou fermer le menu"
+        [attr.aria-expanded]="isMenuOpen()"
+        [class.open]="isMenuOpen()"
+        (click)="toggleMenu()"
+      >
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
 
     <div class="navbar-actions">
       <nav class="navbar-menu-nav" aria-label="Navigation annonces mobile">
@@ -27,6 +30,7 @@
           <button
             type="button"
             [class.active]="activePage() === item.id"
+            [attr.aria-current]="activePage() === item.id ? 'page' : null"
             (click)="setPage(item.id)"
           >
             <app-lucide-icon [name]="navIcon(item.id)" />
@@ -82,6 +86,7 @@
         <button
           type="button"
           [class.active]="activePage() === item.id"
+          [attr.aria-current]="activePage() === item.id ? 'page' : null"
           (click)="setPage(item.id)"
         >
           <strong>{{ item.label }}</strong>
@@ -105,7 +110,7 @@
           <p class="eyebrow">Mini marketplace</p>
           <h1>
             @switch (activePage()) {
-              @case ('home') { Trouver un bien }
+              @case ('home') { Trouver un lot }
               @case ('my-listings') { Mes annonces }
               @case ('account') { Mon compte }
             }
@@ -200,7 +205,7 @@
             <label class="filter-field">
               <span class="filter-label">
                 <app-lucide-icon name="building-2" />
-                Type de bien
+                Type de lot
               </span>
               <select
                 [ngModel]="propertyTypeFilter()"
@@ -296,7 +301,7 @@
             <div>
               <span>Mes annonces</span>
               <h2>Mes annonces</h2>
-              <p>Tu peux modifier, archiver ou désarchiver une annonce selon la disponibilité du bien.</p>
+              <p>Tu peux modifier, archiver ou désarchiver une annonce selon la disponibilité du lot.</p>
             </div>
             <button class="primary-button" type="button" (click)="openCreateListing()">
               Ajouter une annonce
@@ -317,7 +322,7 @@
               />
             } @empty {
               <p class="empty-state">
-                Tu n’as pas encore publié d’annonce. Ajoute un bien avec au moins 3 photos.
+                Tu n’as pas encore publié d’annonce. Ajoute un lot avec au moins 3 photos.
               </p>
             }
           </div>
@@ -771,7 +776,9 @@
         @if (selectedPhoto()) {
           <img [src]="selectedPhoto()" [alt]="listing.title" />
         } @else {
-          <div class="detail-carousel-placeholder">TH</div>
+          <div class="detail-carousel-placeholder">
+            <img src="togo-habitat-logo.png" alt="" />
+          </div>
         }
 
         @if ((listing.photos?.length ?? 0) > 1) {
@@ -883,7 +890,7 @@
           rows="6"
           [ngModel]="messageBody()"
           (ngModelChange)="messageBody.set($event)"
-          placeholder="Bonjour, je suis intéressé(e). Le bien est-il toujours disponible ?"
+          placeholder="Bonjour, je suis intéressé(e). Le lot est-il toujours disponible ?"
         ></textarea>
       </label>
 

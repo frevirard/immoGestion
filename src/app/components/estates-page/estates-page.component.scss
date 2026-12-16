@@ -1,0 +1,143 @@
+:host {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.estate-panel {
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.section-heading :is(h2, h3, h4, p) {
+  margin: 0;
+}
+
+.section-heading h4 {
+  overflow-wrap: anywhere;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.estate-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.7rem;
+}
+
+.estate-map {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.position-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.position-controls label {
+  width: min(100%, 9rem);
+}
+
+.position-controls .position-link {
+  width: min(100%, 24rem);
+}
+
+iframe {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.estate-map iframe {
+  height: 20rem;
+  margin-bottom: 0.45rem;
+}
+
+.estate-documents {
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+.estate-documents .section-heading p {
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--gray-600);
+}
+
+.file-input {
+  max-width: 100%;
+}
+
+.file-error {
+  white-space: pre-line;
+}
+
+.file-actions > button + button {
+  margin-left: 0.4rem;
+}
+
+.estate-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.estate-actions .icon-action {
+  width: 40px;
+  padding-inline: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .estate-detail-enter {
+    --estate-offset: 10px;
+    animation: estate-enter 240ms ease-out both;
+  }
+
+  .estate-register-enter {
+    --estate-offset: -10px;
+    animation: estate-enter 220ms ease-out both;
+  }
+}
+
+@keyframes estate-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--estate-offset);
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.document-preview iframe {
+  height: min(72vh, 58rem);
+}
+
+.document-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 72vh;
+  margin-inline: auto;
+  object-fit: contain;
+}

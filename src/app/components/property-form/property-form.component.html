@@ -1,26 +1,26 @@
+@if (!modalOnly()) {
 <section class="panel property-crud-page">
   <div class="section-heading compact">
     <div>
-      <p class="eyebrow">CRUD biens</p>
-      <h2>Biens enregistrés</h2>
+      <h2>Lots enregistrés</h2>
       <p>Garde la liste visible et ouvre une fiche uniquement au moment de saisir.</p>
     </div>
     <div class="section-actions">
-      <span>{{ filteredProperties().length }} / {{ store.properties().length }} bien(s)</span>
+      <span>{{ filteredProperties().length }} / {{ store.properties().length }} lot(s)</span>
       <button
         class="icon-action add"
         type="button"
-        aria-label="Ajouter un bien"
-        title="Ajouter un bien"
+        aria-label="Ajouter un lot"
+        title="Ajouter un lot"
         (click)="openCreateProperty()"
       >
         <app-lucide-icon name="plus-circle" />
-        <span>Ajouter un bien</span>
+        <span>Ajouter un lot</span>
       </button>
     </div>
   </div>
 
-  <div class="property-registry-toolbar" aria-label="Filtres des biens">
+  <div class="property-registry-toolbar" aria-label="Filtres des lots">
     <label class="property-search">
       <span>Recherche rapide</span>
       <div>
@@ -28,7 +28,7 @@
         <input
           type="search"
           [value]="propertySearch()"
-          placeholder="Référence, quartier, gérant, locataire..."
+          placeholder="Adresse, quartier, gérant, locataire…"
           (input)="setPropertySearch($event)"
         />
       </div>
@@ -60,25 +60,23 @@
     <table class="property-registry-table">
       <thead>
         <tr>
-          <th scope="col">Bien</th>
-          <th scope="col">Localisation</th>
-          <th scope="col">Composition</th>
-          <th scope="col">Affectations</th>
-          <th scope="col">Loyer</th>
-          <th scope="col">Statut</th>
+          <th [appTableSort]="propertiesTable" sortKey="Lot"></th>
+          <th [appTableSort]="propertiesTable" sortKey="Localisation"></th>
+          <th [appTableSort]="propertiesTable" sortKey="Composition"></th>
+          <th [appTableSort]="propertiesTable" sortKey="Affectations"></th>
+          <th [appTableSort]="propertiesTable" sortKey="Loyer"></th>
+          <th [appTableSort]="propertiesTable" sortKey="Statut"></th>
           <th scope="col" class="actions-heading">Actions</th>
         </tr>
       </thead>
       <tbody>
-        @for (property of paginatedProperties(); track property.id) {
+        @for (property of propertiesTable.rows(); track property.id) {
           <tr [class.selected]="selectedPropertyId() === property.id">
-            <td data-label="Bien">
-              <strong>{{ property.reference }}</strong>
-              <small>{{ property.category }}</small>
+            <td data-label="Lot">
+              <strong>{{ property.category }}</strong>
             </td>
             <td data-label="Localisation">
-              <strong>{{ property.district || 'Quartier non renseigné' }}</strong>
-              <small>{{ property.address }}</small>
+              <strong>{{ propertyLocation(property) }}</strong>
             </td>
             <td data-label="Composition">
               <span class="composition-text">{{ store.propertyComposition(property) }}</span>
@@ -112,7 +110,7 @@
                 <button
                   class="icon-action edit"
                   type="button"
-                  aria-label="Modifier le bien"
+                  aria-label="Modifier le lot"
                   title="Modifier"
                   (click)="openEditProperty(property)"
                 >
@@ -122,7 +120,7 @@
                 <button
                   class="icon-action delete"
                   type="button"
-                  aria-label="Supprimer le bien"
+                  aria-label="Supprimer le lot"
                   title="Supprimer"
                   [disabled]="!canDeleteProperty(property)"
                   (click)="deleteProperty(property)"
@@ -137,16 +135,16 @@
           <tr>
             <td colspan="7">
               <div class="empty-state">
-                Aucun bien ne correspond à ces critères.
+                Aucun lot ne correspond à ces critères.
                 <button
                   class="icon-action add"
                   type="button"
-                  aria-label="Créer le premier bien"
-                  title="Créer le premier bien"
+                  aria-label="Créer le premier lot"
+                  title="Créer le premier lot"
                   (click)="openCreateProperty()"
                 >
                   <app-lucide-icon name="plus-circle" />
-                  <span>Créer un bien</span>
+                  <span>Créer un lot</span>
                 </button>
               </div>
             </td>
@@ -156,44 +154,9 @@
     </table>
   </div>
 
-  <footer class="register-pagination" aria-label="Pagination des biens">
-    <span>
-      Page {{ currentPropertyPage() }} / {{ totalPropertyPages() }} ·
-      {{ filteredProperties().length }} bien(s)
-    </span>
-
-    @if (totalPropertyPages() > 1) {
-      <div>
-        <button
-          class="ghost-button"
-          type="button"
-          [disabled]="currentPropertyPage() === 1"
-          (click)="previousPropertyPage()"
-        >
-          Précédent
-        </button>
-        @for (page of visiblePropertyPages(); track page) {
-          <button
-            class="ghost-button page-button"
-            type="button"
-            [class.active]="currentPropertyPage() === page"
-            (click)="goToPropertyPage(page)"
-          >
-            {{ page }}
-          </button>
-        }
-        <button
-          class="ghost-button"
-          type="button"
-          [disabled]="currentPropertyPage() === totalPropertyPages()"
-          (click)="nextPropertyPage()"
-        >
-          Suivant
-        </button>
-      </div>
-    }
-  </footer>
+  <app-table-pagination [table]="propertiesTable" />
 </section>
+}
 
 @if (isPropertyModalOpen()) {
   <div class="modal-backdrop" role="presentation" (click)="closePropertyModal()">
@@ -206,11 +169,11 @@
     >
       <header class="modal-head">
         <div>
-          <p class="eyebrow">Fiche bien</p>
+          <p class="eyebrow">Fiche du lot</p>
           <h2 id="property-modal-title">
-            {{ selectedPropertyId() ? 'Modifier le bien' : 'Ajouter un bien' }}
+            {{ selectedPropertyId() ? 'Modifier le lot' : 'Ajouter un lot' }}
           </h2>
-          <p>Composition, loyer, caution, gérant et Locataire.</p>
+          <p>Localisation, composition, loyer et occupation.</p>
         </div>
         <button class="ghost-button" type="button" aria-label="Fermer" (click)="closePropertyModal()">
           Fermer
@@ -218,16 +181,31 @@
       </header>
 
       <form class="property-form modal-form" [formGroup]="propertyForm" (ngSubmit)="saveProperty()">
-        <label>
-          Référence
-          <input formControlName="reference" placeholder="ANG-003" />
+        <label class="estate-field">
+          Bien à rattacher
+          <select formControlName="estateId">
+            <option value="">Aucun bien rattaché</option>
+            @if (estateLoadError() && propertyForm.controls.estateId.value) {
+              <option [value]="propertyForm.controls.estateId.value">Bien actuellement rattaché</option>
+            }
+            @for (estate of estates(); track estate.id) {
+              <option [value]="estate.id">{{ estateLabel(estate) }}</option>
+            }
+          </select>
+          @if (estateLoadError()) {
+            <small role="status">Impossible de charger la liste des biens.</small>
+          }
         </label>
         <label>
-          Adresse
+          Adresse (facultative)
           <input formControlName="address" placeholder="Résidence, cour, immeuble..." />
         </label>
         <label>
-          Quartier
+          Ville
+          <input formControlName="city" autocomplete="address-level2" />
+        </label>
+        <label>
+          Quartier/Site
           <input formControlName="district" placeholder="Cocody, Angré..." />
         </label>
         <label>
@@ -238,13 +216,20 @@
             <option value="Deux chambres salon">Deux chambres salon</option>
             <option value="Studio">Studio</option>
             <option value="Appartement">Appartement</option>
+            <option value="Villa">Villa</option>
+            <option value="Boutique">Boutique</option>
+            <option value="Kiosque extérieur">Kiosque extérieur</option>
+            <option value="Eglise">Eglise</option>
+            <option value="Garage Seul">Garage Seul</option>
             <option value="Autre">Autre</option>
           </select>
         </label>
-        <label>
-          Chambres
-          <input type="number" min="0" formControlName="bedroomCount" />
-        </label>
+        @if (categoryHasBedrooms(propertyForm.controls.category.value)) {
+          <label>
+            Chambres
+            <input type="number" min="0" formControlName="bedroomCount" />
+          </label>
+        }
         <label>
           Loyer mensuel
           <input type="number" min="0" formControlName="rent" />
@@ -266,15 +251,6 @@
             }
           </select>
         </label>
-        <label>
-          Locateur
-          <select formControlName="ownerId">
-            <option value="">Non renseigné</option>
-            @for (owner of store.owners(); track owner.id) {
-              <option [value]="owner.id">{{ owner.fullName }}</option>
-            }
-          </select>
-        </label>
 
         <label>
           Locataire
@@ -288,8 +264,19 @@
           </select>
         </label>
 
+        @if (propertyForm.controls.tenantId.value) {
+          <label>
+            Périodicité
+            <select formControlName="rentPeriodicity">
+              @for (period of rentPeriods; track period.value) {
+                <option [value]="period.value">{{ period.label }}</option>
+              }
+            </select>
+          </label>
+        }
+
         <fieldset class="feature-list">
-          <legend>Options du bien</legend>
+          <legend>Options du lot</legend>
           <label>
             <input type="checkbox" formControlName="hasLivingRoom" />
             Salon
@@ -310,6 +297,10 @@
             <input type="checkbox" formControlName="hasBalcony" />
             Balcon
           </label>
+          <label>
+            <input type="checkbox" formControlName="hasGarage" />
+            Garage
+          </label>
         </fieldset>
 
         <label class="full-span">
@@ -322,10 +313,38 @@
             Annuler
           </button>
           <button class="primary-button" type="submit">
-            {{ selectedPropertyId() ? 'Enregistrer les modifications' : 'Créer le bien' }}
+            {{ selectedPropertyId() ? 'Enregistrer les modifications' : 'Créer le lot' }}
           </button>
         </div>
       </form>
     </section>
   </div>
+
+  <dialog #locationDialog class="location-confirmation" aria-labelledby="lot-location-title"
+    aria-describedby="lot-location-description" (cancel)="cancelLocation($event)">
+    <header class="location-confirmation-heading">
+      <span class="location-confirmation-icon" aria-hidden="true"><app-lucide-icon name="map-pin" /></span>
+      <div>
+        <h2 id="lot-location-title">Mettre à jour la localisation ?</h2>
+        <p id="lot-location-description">Appliquer au lot l’adresse, la ville et le quartier du bien sélectionné.</p>
+      </div>
+    </header>
+
+    @if (pendingLocation(); as pending) {
+      <dl class="location-changes">
+        @for (change of pending.changes; track change.label) {
+          <div class="location-change">
+            <dt>{{ change.label }}</dt>
+            <dd><small>Valeur actuelle</small>{{ change.current }}</dd>
+            <dd class="location-proposed"><small>Valeur proposée</small>{{ change.proposed || 'Champ vide' }}</dd>
+          </div>
+        }
+      </dl>
+    }
+
+    <footer class="form-actions">
+      <button type="button" class="secondary-button" autofocus (click)="cancelLocation()">Annuler</button>
+      <button type="button" class="primary-button" (click)="confirmLocation()">Appliquer</button>
+    </footer>
+  </dialog>
 }

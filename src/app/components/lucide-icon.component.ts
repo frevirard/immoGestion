@@ -13,6 +13,7 @@ import {
   CreditCard,
   Download,
   Eye,
+  FileSpreadsheet,
   Home,
   HandCoins,
   ImagePlus,
@@ -54,6 +55,7 @@ export type LucideIconName =
   | 'credit-card'
   | 'download'
   | 'eye'
+  | 'file-spreadsheet'
   | 'home'
   | 'hand-coins'
   | 'image-plus'
@@ -92,6 +94,7 @@ const ICONS: Record<LucideIconName, IconNode> = {
   'credit-card': CreditCard,
   download: Download,
   eye: Eye,
+  'file-spreadsheet': FileSpreadsheet,
   home: Home,
   'hand-coins': HandCoins,
   'image-plus': ImagePlus,

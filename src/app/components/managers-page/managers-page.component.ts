@@ -1,18 +1,28 @@
+import { AnimatedNumberComponent } from '../animated-number.component';
+import { TableView, TablePaginationComponent, TableSortHeaderComponent } from '../table-view';
 import { Component, EventEmitter, inject, Output, computed, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ImmoStore } from '../../immo-store';
 import { User, UserRole, VerificationDocument } from '../../models';
+import { WhatsAppSettingsComponent } from './whatsapp-settings.component';
 
-type ManagersTab = 'add' | 'users';
+type ManagersTab = 'add' | 'users' | 'whatsapp';
 
 @Component({
   selector: 'app-managers-page',
-  imports: [ReactiveFormsModule],
+  imports: [AnimatedNumberComponent, TablePaginationComponent, TableSortHeaderComponent, ReactiveFormsModule, WhatsAppSettingsComponent],
   templateUrl: './managers-page.component.html',
   styleUrl: './managers-page.component.scss',
 })
 export class ManagersPageComponent {
+  readonly usersTable = new TableView(() => this.users(), {
+    'Utilisateur': (row) => row.name,
+    'Compte': (row) => this.statusLabel(row),
+    'Vérification': (row) => this.verificationLabel(row),
+    'Profil': (row) => this.roleLabel(row.role),
+  });
+
   readonly store = inject(ImmoStore);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly sanitizer = inject(DomSanitizer);

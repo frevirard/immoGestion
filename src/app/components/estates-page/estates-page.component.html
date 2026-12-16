@@ -1,0 +1,186 @@
+@if (!editorOpen()) {
+<section #estateRegister tabindex="-1" class="panel estate-panel" aria-label="Registre des biens"
+  [animate.enter]="returningToRegister() ? 'estate-register-enter' : ''">
+  <div class="section-heading">
+    <h2>Registre des biens</h2>
+    <button type="button" class="primary-button action" [disabled]="loading() || deleting()" (click)="edit(null)">
+      <app-lucide-icon name="plus" /> Ajouter un bien
+    </button>
+  </div>
+
+  @if (error()) {
+    <p class="form-error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (loading()) {
+    <p role="status">Chargement des biens…</p>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th [appTableSort]="estateTable" sortKey="Nom du bien"></th>
+            <th [appTableSort]="estateTable" sortKey="Adresse"></th>
+            <th [appTableSort]="estateTable" sortKey="Ville"></th>
+            <th [appTableSort]="estateTable" sortKey="Quartier"></th>
+            <th [appTableSort]="estateTable" sortKey="Superficie"></th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (estate of estateTable.rows(); track estate.id) {
+            <tr>
+              <td><strong>{{ estateLabel(estate) }}</strong></td>
+              <td>{{ estate.address || '—' }}</td>
+              <td>{{ estate.city || '—' }}</td>
+              <td>{{ estate.district || '—' }}</td>
+              <td>{{ estate.area === null ? '—' : estate.area + ' m²' }}</td>
+              <td>
+                <div class="estate-actions">
+                  <button type="button" class="icon-action edit" title="Consulter"
+                    [attr.aria-label]="'Consulter ' + estateLabel(estate)" [disabled]="deleting()" (click)="edit(estate)">
+                    <app-lucide-icon name="eye" />
+                  </button>
+                  <button type="button" class="icon-action delete" title="Supprimer"
+                    [attr.aria-label]="'Supprimer ' + estateLabel(estate)" [disabled]="deleting()" (click)="delete(estate)">
+                    <app-lucide-icon name="trash-2" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6">Aucun bien enregistré.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-table-pagination [table]="estateTable" />
+  }
+</section>
+
+} @else {
+  <section #estateEditor tabindex="-1" class="panel estate-panel" aria-labelledby="estate-title" animate.enter="estate-detail-enter">
+    <div class="section-heading">
+      <h2 id="estate-title">{{ selected() ? estateLabel(selected()) : 'Ajouter un bien' }}</h2>
+      <button type="button" class="ghost-button" [disabled]="saving() || uploading()" (click)="closeEditor()">
+        ← Retour au registre
+      </button>
+    </div>
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <div class="estate-fields">
+        <label>Nom du bien <input formControlName="name" maxlength="255" required /></label>
+        <label>Adresse <input formControlName="address" maxlength="255" /></label>
+        <label>Ville <input formControlName="city" maxlength="120" /></label>
+        <label>Quartier <input formControlName="district" maxlength="120" /></label>
+        <label>Superficie (m²) <input type="number" formControlName="area" step="any" /></label>
+      </div>
+
+      <fieldset class="estate-map">
+        <legend>Géolocalisation</legend>
+        <div class="position-controls">
+          <label>Latitude <input type="number" min="-90" max="90" step="any" formControlName="latitude" /></label>
+          <label>Longitude <input type="number" min="-180" max="180" step="any" formControlName="longitude" /></label>
+          <button type="button" class="secondary-button action" (click)="locate()">
+            <app-lucide-icon name="map-pin" /> Utiliser ma position
+          </button>
+          <button type="button" class="secondary-button" (click)="showMap()">Afficher sur la carte</button>
+        </div>
+        <div class="position-controls">
+          <label class="position-link">
+            Lien Google Maps ou coordonnées
+            <input #mapPosition type="text" placeholder="6.131900, 1.222800" />
+          </label>
+          <button type="button" class="secondary-button" (click)="importPosition(mapPosition.value)">Utiliser ce point</button>
+        </div>
+        @if (mapError()) {
+          <p class="form-error" role="alert">{{ mapError() }}</p>
+        }
+        @if (mapFrame(); as map) {
+          <iframe [src]="map" title="Localisation du bien sur Google Maps" loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"></iframe>
+          <a [href]="mapsUrl()" target="_blank" rel="noopener noreferrer">Ouvrir dans Google Maps</a>
+        }
+      </fieldset>
+
+      @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+      @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+      <button type="submit" class="primary-button" [disabled]="saving()">
+        {{ saving() ? 'Enregistrement…' : 'Enregistrer le bien' }}
+      </button>
+    </form>
+
+    @if (selected()) {
+      <section class="estate-documents" aria-labelledby="estate-documents-title">
+        <div class="section-heading">
+          <div>
+            <h3 id="estate-documents-title">Pièces jointes</h3>
+            <p id="estate-file-help">PDF, Word, PowerPoint, PNG et JPEG. 10 Mo maximum par fichier.</p>
+          </div>
+          <div>
+            <input class="file-input" aria-label="Ajouter des pièces jointes" aria-describedby="estate-file-help"
+              type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg" multiple #filePicker
+              [disabled]="uploading() || loadingDocuments()" (change)="upload(filePicker)" />
+          </div>
+        </div>
+
+        @if (uploading()) { <p role="status">Envoi des fichiers…</p> }
+        @if (documentError()) { <p class="form-error file-error" role="alert">{{ documentError() }}</p> }
+        @if (loadingDocuments()) {
+          <p role="status">Chargement des pièces jointes…</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th [appTableSort]="documentTable" sortKey="Fichier"></th>
+                  <th [appTableSort]="documentTable" sortKey="Taille"></th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (file of documentTable.rows(); track file.id) {
+                  <tr>
+                    <td>{{ file.name }}</td>
+                    <td>{{ size(file.size) }}</td>
+                    <td class="file-actions">
+                      <button type="button" class="secondary-button action" (click)="openPreview(file)"
+                        [attr.aria-label]="'Prévisualiser ' + file.name">
+                        <app-lucide-icon name="eye" /> Aperçu
+                      </button>
+                      <button type="button" class="ghost-button action" (click)="download(file)"
+                        [attr.aria-label]="'Télécharger ' + file.name">
+                        <app-lucide-icon name="download" /> Télécharger
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="3">Aucune pièce jointe.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-table-pagination [table]="documentTable" />
+        }
+
+        @if (preview(); as current) {
+          <section class="document-preview" aria-labelledby="preview-title">
+            <div class="section-heading">
+              <h4 id="preview-title">{{ current.file.name }}</h4>
+              <button type="button" class="ghost-button" (click)="closePreview()">Fermer l’aperçu</button>
+            </div>
+            @if (current.image) {
+              <img [src]="current.image" [alt]="current.file.name" />
+            } @else if (current.url) {
+              <iframe [src]="current.url" [title]="'Aperçu de ' + current.file.name"></iframe>
+            } @else if (previewError()) {
+              <p class="form-error" role="alert">{{ previewError() }}</p>
+              <button type="button" class="secondary-button" (click)="download(current.file)">Télécharger le fichier</button>
+            } @else {
+              <p role="status">Préparation de l’aperçu…</p>
+            }
+          </section>
+        }
+      </section>
+    }
+  </section>
+}

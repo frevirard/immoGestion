@@ -1,103 +1,114 @@
-<section class="kpi-grid global-kpis" aria-label="Résumé global du parc">
-  <article>
-    <span>Biens</span>
-    <strong>{{ globalStats().total }}</strong>
-  </article>
-  <article>
-    <span>Loués</span>
-    <strong>{{ globalStats().occupied }}</strong>
-  </article>
-  <article>
-    <span>Libres</span>
-    <strong>{{ globalStats().available }}</strong>
-  </article>
-  <article>
-    <span>Loyer mensuel attendu</span>
-    <strong>{{ formatMoney(globalStats().monthlyExpectedAmount) }}</strong>
-  </article>
-  <article>
-    <span>Encaissé historique</span>
-    <strong>{{ formatMoney(globalStats().collectedAmount) }}</strong>
-  </article>
-  <article>
-    <span>Reste historique</span>
-    <strong>{{ formatMoney(globalStats().remainingAmount) }}</strong>
-  </article>
-  <article>
-    <span>Dépenses historiques</span>
-    <strong>{{ formatMoney(globalStats().expenseAmount) }}</strong>
-  </article>
-  <article>
-    <span>Encaissement net</span>
-    <strong>{{ formatMoney(globalStats().netCollectedAmount) }}</strong>
-  </article>
-</section>
+<header class="dashboard-header">
+    <h1>Tableau de bord <small>{{ periodLabel() }}</small></h1>
+    <div class="dashboard-actions">
+      <button type="button" class="secondary-button export-excel" [disabled]="exporting()"
+        title="Exporter toutes les données accessibles, quelles que soient la période et les filtres"
+        (click)="exportDashboard()">
+        <app-lucide-icon name="file-spreadsheet" />
+        {{ exporting() ? 'Préparation…' : 'Exporter Excel' }}
+      </button>
+      <button
+        class="secondary-button filter-toggle"
+        type="button"
+        aria-controls="dashboard-filters"
+        [attr.aria-expanded]="areFiltersOpen()"
+        [class.active]="areFiltersOpen()"
+        (click)="toggleFilters()"
+      >
+        <app-lucide-icon name="sliders-horizontal" />
+        <span>Filtres du tableau de bord</span>
+      </button>
+    </div>
+</header>
 
 <section class="panel dashboard-recovery-panel">
-  <div class="section-heading compact">
-    <div>
-      <span>Suivi par période</span>
-      <h2>Loyers à récupérer par agent</h2>
-      <p>{{ periodLabel() }}</p>
-    </div>
-    <button
-      class="secondary-button period-toggle"
-      type="button"
-      aria-controls="dashboard-period-filter"
-      [attr.aria-expanded]="isPeriodFilterOpen()"
-      [class.active]="isPeriodFilterOpen()"
-      (click)="togglePeriodFilter()"
-    >
-      <app-lucide-icon name="sliders-horizontal" />
-      <span>Modifier la période</span>
-    </button>
-  </div>
+  @if (exportError()) {
+    <p class="form-error" role="alert">{{ exportError() }}</p>
+  }
 
   <div
-    id="dashboard-period-filter"
-    class="period-filter"
-    [class.mobile-open]="isPeriodFilterOpen()"
-    aria-label="Filtrer les loyers par période"
+    id="dashboard-filters"
+    class="scope-filters"
+    role="group"
+    [class.mobile-open]="areFiltersOpen()"
+    aria-label="Filtres du tableau de bord"
   >
-    <label>
+    <label class="date-filter">
       Date de début
       <input type="date" [value]="startDate()" (input)="setStartDate($event)" />
     </label>
-    <label>
+    <label class="date-filter">
       Date de fin
       <input type="date" [value]="endDate()" (input)="setEndDate($event)" />
     </label>
-    <button class="ghost-button" type="button" (click)="resetPeriod()">Réinitialiser</button>
+    <label>
+      Agent
+      <select [value]="agentFilter()" (change)="setScopeFilter($event, 'agent')">
+        <option value="">Tous les agents</option>
+        @for (agent of agentOptions(); track agent.id) {
+          <option [value]="agent.id">{{ agent.name }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Ville
+      <select [value]="cityFilter()" (change)="setScopeFilter($event, 'city')">
+        <option value="">Toutes les villes</option>
+        @for (city of cityOptions(); track city.key) {
+          <option [value]="city.key">{{ city.label }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Quartier/Site
+      <select [value]="siteFilter()" (change)="setScopeFilter($event, 'site')">
+        <option value="">Tous les quartiers/sites</option>
+        @for (site of siteOptions(); track site.key) {
+          <option [value]="site.key">{{ site.label }}</option>
+        }
+      </select>
+    </label>
+    <div class="estate-scope-filter">
+      <span id="estate-scope-label">Bien</span>
+      <details>
+        <summary aria-labelledby="estate-scope-label estate-scope-value">
+          <span id="estate-scope-value">{{ estateFilterLabel() }}</span>
+        </summary>
+        <div class="estate-scope-options">
+          <label>
+            <input #unassignedCheck type="checkbox" [checked]="estateFilter().includes(unassignedEstate)"
+              (change)="toggleEstate(unassignedEstate, unassignedCheck.checked)" />
+            Lots non rattachés
+          </label>
+          @for (estate of estateOptions(); track estate.id) {
+            <label>
+              <input #estateCheck type="checkbox" [checked]="estateFilter().includes(estate.id)"
+                (change)="toggleEstate(estate.id, estateCheck.checked)" />
+              {{ estate.name }}
+            </label>
+          }
+          @if (estateOptionsError()) {
+            <small role="status">Impossible de charger la liste des biens.</small>
+          }
+        </div>
+      </details>
+    </div>
+    <label class="unpaid-filter">
+      <input type="checkbox" [checked]="unpaidOnly()" (change)="setUnpaidOnly($event)" />
+      Impayés uniquement
+    </label>
+    @if (hasFilters()) {
+      <button type="button" class="ghost-button clear-scope" (click)="resetScopeFilters()">Effacer les filtres</button>
+    }
   </div>
 
-  <div class="dashboard-tabs" role="tablist" aria-label="Vue du suivi des loyers">
-    <button
-      type="button"
-      role="tab"
-      [class.active]="activeTab() === 'table'"
-      [attr.aria-selected]="activeTab() === 'table'"
-      (click)="setActiveTab('table')"
-    >
-      Tableau
-    </button>
-    <button
-      type="button"
-      role="tab"
-      [class.active]="activeTab() === 'charts'"
-      [attr.aria-selected]="activeTab() === 'charts'"
-      (click)="setActiveTab('charts')"
-    >
-      Graphiques
-    </button>
-    <button
-      type="button"
-      role="tab"
-      [class.active]="activeTab() === 'expenses'"
-      [attr.aria-selected]="activeTab() === 'expenses'"
-      (click)="setActiveTab('expenses')"
-    >
-      Dépenses
-    </button>
+  <div class="dashboard-tabs" role="tablist" aria-label="Vues du tableau de bord">
+    @for (tab of tabs; track tab.key) {
+      <button type="button" role="tab" [class.active]="activeTab() === tab.key"
+        [attr.aria-selected]="activeTab() === tab.key" (click)="setActiveTab(tab.key)">
+        {{ tab.label }}
+      </button>
+    }
   </div>
 
   @if (activeTab() === 'table') {
@@ -106,17 +117,17 @@
         <table class="dashboard-table">
           <thead>
             <tr>
-              <th>Agent</th>
-              <th>Biens loués</th>
-              <th>Attendu</th>
-              <th>Encaissé</th>
-              <th>Déduit caution</th>
-              <th>Impayés</th>
-              <th>Reste</th>
+              <th [appTableSort]="agentsTable" sortKey="Agent"></th>
+              <th [appTableSort]="agentsTable" sortKey="Lots loués"></th>
+              <th [appTableSort]="agentsTable" sortKey="Attendu"></th>
+              <th [appTableSort]="agentsTable" sortKey="Encaissé"></th>
+              <th [appTableSort]="agentsTable" sortKey="Déduit caution"></th>
+              <th [appTableSort]="agentsTable" sortKey="Impayés"></th>
+              <th [appTableSort]="agentsTable" sortKey="Reste"></th>
             </tr>
           </thead>
           <tbody>
-            @for (summary of paginatedRentSummaries(); track summary.managerId) {
+            @for (summary of agentsTable.rows(); track summary.managerId) {
               <tr
                 class="manager-summary-row"
                 [class.active]="isManagerSelected(summary.managerId)"
@@ -128,7 +139,7 @@
                 (keydown.space)="selectManager(summary.managerId); $event.preventDefault()"
               >
                 <td data-label="Agent">{{ summary.managerName }}</td>
-                <td data-label="Biens loués">{{ summary.occupiedCount }}</td>
+                <td data-label="Lots loués">{{ summary.occupiedCount }}</td>
                 <td data-label="Attendu">{{ formatMoney(summary.expectedAmount) }}</td>
                 <td data-label="Encaissé">{{ formatMoney(summary.collectedAmount) }}</td>
                 <td data-label="Déduit caution">{{ formatMoney(summary.deductedFromDeposit) }}</td>
@@ -141,45 +152,14 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="7">Aucun gérant enregistré pour cette période.</td>
+                <td colspan="7">Aucun résultat pour cette période et ces filtres.</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
 
-      <footer class="dashboard-pagination" aria-label="Pagination des agents">
-        <span>
-          Page {{ currentTablePage() }} / {{ totalTablePages() }} ·
-          {{ rentSummaries().length }} agent(s)
-        </span>
-
-        @if (totalTablePages() > 1) {
-          <div>
-            <button class="ghost-button" type="button" [disabled]="currentTablePage() === 1" (click)="previousPage()">
-              Précédent
-            </button>
-            @for (page of visibleTablePages(); track page) {
-              <button
-                class="ghost-button page-button"
-                type="button"
-                [class.active]="currentTablePage() === page"
-                (click)="goToPage(page)"
-              >
-                {{ page }}
-              </button>
-            }
-            <button
-              class="ghost-button"
-              type="button"
-              [disabled]="currentTablePage() === totalTablePages()"
-              (click)="nextPage()"
-            >
-              Suivant
-            </button>
-          </div>
-        }
-      </footer>
+      <app-table-pagination [table]="agentsTable" />
 
       @if (selectedManagerDetail(); as detail) {
         <section class="manager-detail-panel" aria-label="Détail des loyers du gérant sélectionné">
@@ -188,7 +168,7 @@
               <span>Détail agent</span>
               <h3>{{ detail.summary.managerName }}</h3>
               <p>
-                {{ detail.summary.occupiedCount }} bien(s) loué(s) ·
+                {{ detail.summary.occupiedCount }} lot(s) loué(s) ·
                 {{ detail.summary.unpaidRentCount }} loyer(s) non encaissé(s) sur la période
               </p>
             </div>
@@ -198,19 +178,19 @@
           <dl class="manager-detail-kpis">
             <div>
               <dt>Attendu</dt>
-              <dd>{{ formatMoney(detail.summary.expectedAmount) }}</dd>
+              <dd [appAnimatedNumber]="detail.summary.expectedAmount" [currency]="true"></dd>
             </div>
             <div>
               <dt>Encaissé</dt>
-              <dd>{{ formatMoney(detail.summary.collectedAmount) }}</dd>
+              <dd [appAnimatedNumber]="detail.summary.collectedAmount" [currency]="true"></dd>
             </div>
             <div>
               <dt>Déduit caution</dt>
-              <dd>{{ formatMoney(detail.summary.deductedFromDeposit) }}</dd>
+              <dd [appAnimatedNumber]="detail.summary.deductedFromDeposit" [currency]="true"></dd>
             </div>
             <div>
               <dt>Reste</dt>
-              <dd>{{ formatMoney(detail.summary.remainingAmount) }}</dd>
+              <dd [appAnimatedNumber]="detail.summary.remainingAmount" [currency]="true"></dd>
             </div>
           </dl>
 
@@ -226,10 +206,10 @@
                   @for (entry of detail.unpaidEntries; track entry.key) {
                     <div class="detail-rent-row">
                       <div>
-                        <strong>{{ entry.propertyReference }}</strong>
+                        <strong>{{ entry.propertyLocationLabel }}</strong>
                         <small>{{ entry.propertyCategory }} · {{ entry.tenantName }}</small>
                       </div>
-                      <span>{{ formatMonth(entry.month) }}</span>
+                      <span>{{ formatDate(entry.dueDate) }}</span>
                       <em>{{ formatMoney(entry.remainingAmount) }}</em>
                     </div>
                   }
@@ -250,9 +230,9 @@
                   @for (entry of detail.collectedEntries; track entry.key) {
                     <div class="detail-rent-row collected-row">
                       <div>
-                        <strong>{{ entry.propertyReference }}</strong>
+                        <strong>{{ entry.propertyLocationLabel }}</strong>
                         <small>
-                          {{ formatMonth(entry.month) }} · {{ entry.tenantName }}
+                          {{ formatDate(entry.dueDate) }} · {{ entry.tenantName }}
                           @if (entry.paidAt) {
                             · reçu le {{ formatDate(entry.paidAt) }}
                           }
@@ -278,22 +258,22 @@
             <table>
               <thead>
                 <tr>
-                  <th>Mois</th>
-                  <th>Bien</th>
-                  <th>Locataire</th>
-                  <th>Attendu</th>
-                  <th>Encaissé</th>
-                  <th>Déduit</th>
-                  <th>Reste</th>
-                  <th>Statut</th>
+                  <th [appTableSort]="agentDetailTable" sortKey="Mois"></th>
+                  <th [appTableSort]="agentDetailTable" sortKey="Lot"></th>
+                  <th [appTableSort]="agentDetailTable" sortKey="Locataire"></th>
+                  <th [appTableSort]="agentDetailTable" sortKey="Attendu"></th>
+                  <th [appTableSort]="agentDetailTable" sortKey="Encaissé"></th>
+                  <th [appTableSort]="agentDetailTable" sortKey="Déduit"></th>
+                  <th [appTableSort]="agentDetailTable" sortKey="Reste"></th>
+                  <th [appTableSort]="agentDetailTable" sortKey="Statut"></th>
                 </tr>
               </thead>
               <tbody>
-                @for (entry of detail.entries; track entry.key) {
+                @for (entry of agentDetailTable.rows(); track entry.key) {
                   <tr>
-                    <td>{{ formatMonth(entry.month) }}</td>
+                    <td>{{ formatDate(entry.dueDate) }}</td>
                     <td>
-                      <strong>{{ entry.propertyReference }}</strong>
+                      <strong>{{ entry.propertyLocationLabel }}</strong>
                       <small>{{ entry.propertyCategory }}</small>
                     </td>
                     <td>{{ entry.tenantName }}</td>
@@ -315,12 +295,35 @@
               </tbody>
             </table>
           </div>
+          <app-table-pagination [table]="agentDetailTable" />
         </section>
       } @else {
         <p class="manager-detail-hint">Clique sur un gérant pour consulter ses loyers non encaissés et le détail de ses encaissements.</p>
       }
     </div>
   } @else if (activeTab() === 'charts') {
+    @let parc = portfolio();
+    @let loyers = periodStats();
+    @let expenses = expenseStats().amount;
+    <section class="dashboard-overview" aria-label="Chiffres clés">
+      <article class="portfolio-widget">
+        <span>Occupation actuelle</span>
+        <div class="portfolio-count"><strong [appAnimatedNumber]="parc.total"></strong><span>lots</span></div>
+        <div class="portfolio-progress" aria-hidden="true"><i [style.width.%]="parc.occupancyRate"></i></div>
+        <div class="portfolio-legend">
+          <span [appAnimatedNumber]="parc.occupied" suffix=" loués"></span>
+          <span [appAnimatedNumber]="parc.available" suffix=" libres"></span>
+        </div>
+      </article>
+      <dl class="overview-metrics">
+        <div><dt>Loyers dus</dt><dd [appAnimatedNumber]="loyers.expectedAmount" [currency]="true"></dd></div>
+        <div class="metric-positive"><dt>Encaissé</dt><dd [appAnimatedNumber]="loyers.collectedAmount" [currency]="true"></dd></div>
+        <div class="metric-due"><dt>Reste à percevoir</dt><dd [appAnimatedNumber]="loyers.remainingAmount" [currency]="true"></dd></div>
+        <div><dt>Caution déduite</dt><dd [appAnimatedNumber]="loyers.deductedFromDeposit" [currency]="true"></dd></div>
+        <div><dt>Dépenses</dt><dd [appAnimatedNumber]="expenses" [currency]="true"></dd></div>
+        <div><dt>Encaissement net</dt><dd [appAnimatedNumber]="loyers.collectedAmount - expenses" [currency]="true"></dd></div>
+      </dl>
+    </section>
     <div class="dashboard-tab-panel chart-grid">
       <article class="chart-card financial-ratio-card">
         <div class="chart-head">
@@ -328,38 +331,40 @@
             <span>Équilibre financier</span>
             <h3>Loyers et dépenses</h3>
           </div>
-          <small>{{ periodLabel() }}</small>
         </div>
 
         <div class="financial-ratio-layout">
-          <div
-            class="financial-donut"
-            role="img"
-            aria-label="Camembert des loyers perçus, du reste à encaisser et des dépenses"
+          <button
+            type="button"
+            class="financial-donut chart-control"
+            aria-label="Afficher le détail des flux"
             [style.background]="financialDonutGradient()"
+            (click)="selectDonutSegment($event)"
           >
-            <div>
+            <span class="donut-label">
               <span>Flux suivis</span>
-              <strong>{{ formatMoney(periodStats().collectedAmount + periodStats().remainingAmount + expenseStats().amount) }}</strong>
-            </div>
-          </div>
+              <strong [appAnimatedNumber]="periodStats().collectedAmount + periodStats().remainingAmount + expenseStats().amount" [currency]="true"></strong>
+            </span>
+          </button>
 
-          <dl class="financial-ratio-legend">
+          <div class="financial-ratio-legend">
             @for (item of financialRatio(); track item.key) {
-              <div
-                class="financial-ratio-item"
+              <button
+                type="button"
+                class="financial-ratio-item chart-control"
                 [class.collected-ratio]="item.key === 'collected'"
                 [class.remaining-ratio]="item.key === 'remaining'"
                 [class.expense-ratio]="item.key === 'expenses'"
+                (click)="showFinancialDetails(item)"
               >
-                <dt><i></i>{{ item.label }}</dt>
-                <dd>
+                <span class="ratio-label"><i></i>{{ item.label }}</span>
+                <span class="ratio-value">
                   <strong>{{ formatMoney(item.amount) }}</strong>
                   <span>{{ item.percent }}%</span>
-                </dd>
-              </div>
+                </span>
+              </button>
             }
-          </dl>
+          </div>
         </div>
       </article>
 
@@ -369,32 +374,38 @@
             <span>Répartition</span>
             <h3>Recouvrement sur la période</h3>
           </div>
-          <strong>{{ formatMoney(periodStats().expectedAmount) }}</strong>
+          <strong [appAnimatedNumber]="periodStats().expectedAmount" [currency]="true"></strong>
         </div>
 
         <div class="stacked-meter" aria-label="Répartition du recouvrement">
           @for (item of statusBreakdown(); track item.key) {
-            <i
+            <button
+              type="button"
+              class="meter-segment"
+              [attr.aria-label]="item.label + ' · ' + formatMoney(item.amount)"
+              [disabled]="!item.amount"
               [class.collected]="item.key === 'collected'"
               [class.deducted]="item.key === 'deducted'"
               [class.remaining]="item.key === 'remaining'"
               [style.width.%]="item.percent"
-            ></i>
+              (click)="showChartDetails({ kind: 'rent', key: item.key, label: item.label })"
+            ></button>
           }
         </div>
 
         <div class="breakdown-list">
           @for (item of statusBreakdown(); track item.key) {
-            <div>
+            <button type="button" class="chart-control"
+              (click)="showChartDetails({ kind: 'rent', key: item.key, label: item.label })">
               <span
                 [class.collected]="item.key === 'collected'"
                 [class.deducted]="item.key === 'deducted'"
                 [class.remaining]="item.key === 'remaining'"
               ></span>
-              <p>{{ item.label }}</p>
+              <span class="breakdown-label">{{ item.label }}</span>
               <strong>{{ formatMoney(item.amount) }}</strong>
               <em>{{ item.percent }}%</em>
-            </div>
+            </button>
           }
         </div>
       </article>
@@ -409,15 +420,16 @@
 
         <div class="agent-bars">
           @for (summary of chartAgentSummaries(); track summary.managerId) {
-            <div class="agent-bar-row">
-              <div>
+            <button type="button" class="agent-bar-row chart-control"
+              (click)="showChartDetails({ kind: 'manager', key: summary.managerId, label: summary.managerName })">
+              <span class="chart-row-head">
                 <span>{{ summary.managerName }}</span>
                 <strong>{{ formatMoney(summary.remainingAmount) }}</strong>
-              </div>
-              <div class="bar-track">
+              </span>
+              <span class="bar-track">
                 <i [style.width.%]="barPercent(summary.remainingAmount, maxAgentRemaining())"></i>
-              </div>
-            </div>
+              </span>
+            </button>
           } @empty {
             <p class="empty-chart">Aucune donnée à afficher sur cette période.</p>
           }
@@ -435,8 +447,10 @@
 
         <div class="trend-chart" aria-label="Tendance mensuelle du recouvrement">
           @for (point of monthlyTrend(); track point.month) {
-            <div class="trend-column">
-              <div class="trend-bars">
+            <button type="button" class="trend-column chart-control"
+              [attr.aria-label]="formatMonth(point.month)"
+              (click)="showChartDetails({ kind: 'month', key: point.month, label: formatMonth(point.month) })">
+              <span class="trend-bars">
                 <span
                   class="remaining"
                   [style.height.%]="barPercent(point.remainingAmount, maxTrendAmount())"
@@ -452,22 +466,28 @@
                   [style.height.%]="barPercent(point.collectedAmount, maxTrendAmount())"
                   title="Encaissé"
                 ></span>
-              </div>
+              </span>
               <small>{{ formatShortMonth(point.month) }}</small>
-            </div>
+            </button>
           } @empty {
             <p class="empty-chart">Aucune tendance disponible sur cette période.</p>
           }
         </div>
       </article>
     </div>
+  } @else if (activeTab() === 'locations') {
+    <app-location-breakdown
+      [properties]="filteredProperties()"
+      [rents]="filteredRentEntries()"
+      [expenses]="filteredExpenses()"
+    />
   } @else {
     <div class="dashboard-tab-panel expense-dashboard">
       <dl class="expense-dashboard-kpis">
-        <div><dt>Dépenses</dt><dd>{{ expenseStats().count }}</dd></div>
-        <div><dt>Total période</dt><dd>{{ formatMoney(expenseStats().amount) }}</dd></div>
-        <div><dt>Moyenne</dt><dd>{{ formatMoney(expenseStats().average) }}</dd></div>
-        <div><dt>Biens concernés</dt><dd>{{ expenseStats().properties }}</dd></div>
+        <div><dt>Dépenses</dt><dd [appAnimatedNumber]="expenseStats().count"></dd></div>
+        <div><dt>Total période</dt><dd [appAnimatedNumber]="expenseStats().amount" [currency]="true"></dd></div>
+        <div><dt>Moyenne</dt><dd [appAnimatedNumber]="expenseStats().average" [currency]="true"></dd></div>
+        <div><dt>Lots concernés</dt><dd [appAnimatedNumber]="expenseStats().properties"></dd></div>
       </dl>
 
       <div class="expense-chart-grid">
@@ -477,27 +497,27 @@
           </div>
           <div class="expense-bars">
             @for (item of expensesByCategory(); track item.key) {
-              <div class="expense-bar-row">
-                <div><span>{{ item.label }}</span><strong>{{ formatMoney(item.amount) }}</strong></div>
-                <div class="bar-track"><i [style.width.%]="barPercent(item.amount, maxExpenseAmount())"></i></div>
+              <button type="button" class="expense-bar-row chart-control" (click)="showChartDetails({ kind: 'expense', group: 'category', key: item.key, label: item.label })">
+                <span class="chart-row-head"><span>{{ item.label }}</span><strong>{{ formatMoney(item.amount) }}</strong></span>
+                <span class="bar-track"><i [style.width.%]="barPercent(item.amount, maxExpenseAmount())"></i></span>
                 <small>{{ item.count }} opération(s)</small>
-              </div>
+              </button>
             } @empty { <p class="empty-chart">Aucune dépense sur cette période.</p> }
           </div>
         </article>
 
         <article class="chart-card">
           <div class="chart-head">
-            <div><span>Biens</span><h3>Dépenses par bien</h3></div>
+            <div><span>Lots</span><h3>Dépenses par lot</h3></div>
           </div>
           <div class="expense-bars">
             @for (item of expensesByProperty(); track item.key) {
-              <div class="expense-bar-row">
-                <div><span>{{ item.label }}</span><strong>{{ formatMoney(item.amount) }}</strong></div>
-                <div class="bar-track property-expense"><i [style.width.%]="barPercent(item.amount, maxExpenseAmount())"></i></div>
+              <button type="button" class="expense-bar-row chart-control" (click)="showChartDetails({ kind: 'expense', group: 'property', key: item.key, label: item.label })">
+                <span class="chart-row-head"><span>{{ item.label }}</span><strong>{{ formatMoney(item.amount) }}</strong></span>
+                <span class="bar-track property-expense"><i [style.width.%]="barPercent(item.amount, maxExpenseAmount())"></i></span>
                 <small>{{ item.count }} opération(s)</small>
-              </div>
-            } @empty { <p class="empty-chart">Aucune dépense par bien.</p> }
+              </button>
+            } @empty { <p class="empty-chart">Aucune dépense par lot.</p> }
           </div>
         </article>
 
@@ -507,15 +527,80 @@
           </div>
           <div class="expense-bars">
             @for (item of expensesByManager(); track item.key) {
-              <div class="expense-bar-row">
-                <div><span>{{ item.label }}</span><strong>{{ formatMoney(item.amount) }}</strong></div>
-                <div class="bar-track manager-expense"><i [style.width.%]="barPercent(item.amount, maxExpenseAmount())"></i></div>
+              <button type="button" class="expense-bar-row chart-control" (click)="showChartDetails({ kind: 'expense', group: 'manager', key: item.key, label: item.label })">
+                <span class="chart-row-head"><span>{{ item.label }}</span><strong>{{ formatMoney(item.amount) }}</strong></span>
+                <span class="bar-track manager-expense"><i [style.width.%]="barPercent(item.amount, maxExpenseAmount())"></i></span>
                 <small>{{ item.count }} opération(s)</small>
-              </div>
+              </button>
             } @empty { <p class="empty-chart">Aucune dépense par gérant.</p> }
           </div>
         </article>
       </div>
     </div>
+  }
+
+  @if (chartSelection(); as selection) {
+    <section id="dashboard-chart-detail" class="chart-card chart-drilldown" tabindex="-1" aria-labelledby="chart-drilldown-title">
+      <div class="chart-head">
+        <h3 id="chart-drilldown-title">{{ selection.label }}</h3>
+        <button type="button" class="ghost-button" (click)="chartSelection.set(null)">Fermer le détail</button>
+      </div>
+      <div class="table-wrap">
+        @if (selection.kind === 'expense') {
+          <table>
+            <thead>
+              <tr>
+                <th [appTableSort]="chartExpensesTable" sortKey="Date"></th>
+                <th [appTableSort]="chartExpensesTable" sortKey="Lot"></th>
+                <th [appTableSort]="chartExpensesTable" sortKey="Catégorie"></th>
+                <th [appTableSort]="chartExpensesTable" sortKey="Montant"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (expense of chartExpensesTable.rows(); track expense.id) {
+                <tr>
+                  <td>{{ formatDate(expense.expenseDate) }}</td>
+                  <td>{{ expensePropertyLabel(expense.propertyId) }}</td>
+                  <td>{{ expenseCategoryLabel(expense.category) }}</td>
+                  <td>{{ formatMoney(expense.amount) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4">Aucune dépense pour cette sélection.</td></tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <table>
+            <thead>
+              <tr>
+                <th [appTableSort]="chartRentsTable" sortKey="Échéance"></th>
+                <th [appTableSort]="chartRentsTable" sortKey="Lot"></th>
+                <th [appTableSort]="chartRentsTable" sortKey="Locataire"></th>
+                <th [appTableSort]="chartRentsTable" sortKey="Montant dû"></th>
+                <th [appTableSort]="chartRentsTable" sortKey="Encaissé"></th>
+                <th [appTableSort]="chartRentsTable" sortKey="Caution déduite"></th>
+                <th [appTableSort]="chartRentsTable" sortKey="Reste à percevoir"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of chartRentsTable.rows(); track entry.point.occupancyId + '-' + entry.point.month) {
+                <tr>
+                  <td>{{ entry.point.expectedAmount ? formatDate(entry.point.dueDate) : formatMonth(entry.point.month) }}</td>
+                  <td>{{ propertyLocation(entry.property) }}</td>
+                  <td>{{ entry.point.tenantName }}</td>
+                  <td>{{ formatMoney(entry.point.expectedAmount) }}</td>
+                  <td>{{ formatMoney(entry.point.paidAmount) }}</td>
+                  <td>{{ formatMoney(entry.point.deductionAmount) }}</td>
+                  <td>{{ formatMoney(entry.point.remainingAmount) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7">Aucune échéance pour cette sélection.</td></tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+      <app-table-pagination [table]="selection.kind === 'expense' ? chartExpensesTable : chartRentsTable" />
+    </section>
   }
 </section>

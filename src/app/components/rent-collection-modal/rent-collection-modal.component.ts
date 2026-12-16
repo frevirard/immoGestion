@@ -1,3 +1,4 @@
+import { propertyLocation } from '../../property-location';
 import { Component, EventEmitter, inject, Input, OnChanges, Output } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { PropertyUnit, RentHistoryPoint } from '../../models';
@@ -18,6 +19,7 @@ export interface RentCollectionModalResult {
   styleUrl: './rent-collection-modal.component.scss',
 })
 export class RentCollectionModalComponent implements OnChanges {
+  readonly propertyLocation = propertyLocation;
   private readonly fb = inject(NonNullableFormBuilder);
   private initializedKey = '';
 
@@ -59,7 +61,7 @@ export class RentCollectionModalComponent implements OnChanges {
   get maximumAmount(): number {
     return this.mode === 'collect'
       ? this.point.remainingAmount
-      : Math.max(this.point.expectedAmount - this.point.deductionAmount, 0);
+      : Math.max((this.point.recordedExpectedAmount ?? this.point.expectedAmount) - this.point.deductionAmount, 0);
   }
 
   get amountError(): string {
@@ -80,7 +82,7 @@ export class RentCollectionModalComponent implements OnChanges {
     if (amount > this.maximumAmount) {
       return this.mode === 'collect'
         ? 'Le montant ne peut pas dépasser le reste à encaisser.'
-        : 'Le montant ne peut pas dépasser la mensualité après déduction de caution.';
+        : 'Le montant ne peut pas dépasser l’échéance après déduction de caution.';
     }
 
     return '';
@@ -110,11 +112,12 @@ export class RentCollectionModalComponent implements OnChanges {
       .replace(/[\u00A0\u202F]/g, ' ');
   }
 
-  formatMonth(month: string): string {
+  formatDate(date: string): string {
     return new Intl.DateTimeFormat('fr-FR', {
+      day: 'numeric',
       month: 'long',
       year: 'numeric',
-    }).format(new Date(`${month}-01T00:00:00`));
+    }).format(new Date(`${date}T00:00:00`));
   }
 }
 

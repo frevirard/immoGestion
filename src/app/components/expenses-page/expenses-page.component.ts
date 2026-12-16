@@ -1,3 +1,6 @@
+import { AnimatedNumberComponent } from '../animated-number.component';
+import { TableView, TablePaginationComponent, TableSortHeaderComponent } from '../table-view';
+import { propertyLocation } from '../../property-location';
 import { Component, computed, EventEmitter, inject, Output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ImmoStore } from '../../immo-store';
@@ -15,15 +18,23 @@ interface ExpenseCategoryOption {
 }
 
 const MAX_ATTACHMENT_SIZE = 5_000_000;
-const PAGE_SIZE = 10;
-
 @Component({
   selector: 'app-expenses-page',
-  imports: [ReactiveFormsModule, LucideIconComponent],
+  imports: [AnimatedNumberComponent, TablePaginationComponent, TableSortHeaderComponent, ReactiveFormsModule, LucideIconComponent],
   templateUrl: './expenses-page.component.html',
   styleUrl: './expenses-page.component.scss',
 })
 export class ExpensesPageComponent {
+  readonly expensesTable = new TableView(() => this.filteredExpenses(), {
+    'Date': (row) => row.expenseDate,
+    'Lot': (row) => this.expensePropertyLocation(row.propertyId),
+    'Gérant': (row) => row.managerName,
+    'Catégorie': (row) => this.categoryLabel(row.category),
+    'Montant': (row) => row.amount,
+    'Justificatif': (row) => row.attachmentName,
+  });
+
+  readonly propertyLocation = propertyLocation;
   private readonly formBuilder = inject(FormBuilder);
   readonly store = inject(ImmoStore);
 
@@ -43,12 +54,16 @@ export class ExpensesPageComponent {
   ];
 
   readonly search = signal('');
+
+  expensePropertyLocation(propertyId: string): string {
+    const property = this.store.visibleProperties().find((item) => item.id === propertyId);
+    return propertyLocation(property);
+  }
   readonly categoryFilter = signal<ExpenseCategory | 'ALL'>('ALL');
   readonly propertyFilter = signal('ALL');
   readonly startDate = signal('');
   readonly endDate = signal('');
   readonly isMobileFiltersOpen = signal(false);
-  readonly page = signal(1);
   readonly isModalOpen = signal(false);
   readonly editingExpense = signal<PropertyExpense | null>(null);
   readonly deletingExpense = signal<PropertyExpense | null>(null);
@@ -77,7 +92,7 @@ export class ExpensesPageComponent {
       const matchesQuery =
         !query ||
         [
-          expense.propertyReference,
+          this.expensePropertyLocation(expense.propertyId),
           expense.managerName,
           expense.createdByName,
           expense.comment,
@@ -118,45 +133,35 @@ export class ExpensesPageComponent {
     Number(Boolean(this.endDate())),
   );
 
-  readonly pageCount = computed(() =>
-    Math.max(1, Math.ceil(this.filteredExpenses().length / PAGE_SIZE)),
-  );
-
-  readonly pageExpenses = computed(() => {
-    const safePage = Math.min(this.page(), this.pageCount());
-    const start = (safePage - 1) * PAGE_SIZE;
-    return this.filteredExpenses().slice(start, start + PAGE_SIZE);
-  });
-
   managerNameForSelectedProperty(): string {
     const propertyId = this.expenseForm.controls.propertyId.value;
     const property = this.store.visibleProperties().find((candidate) => candidate.id === propertyId);
-    return property ? this.store.getManagerName(property.managerId) : 'Sélectionne un bien';
+    return property ? this.store.getManagerName(property.managerId) : 'Sélectionne un lot';
   }
 
   updateSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
-    this.page.set(1);
+    this.expensesTable.goTo(1);
   }
 
   updateCategoryFilter(event: Event): void {
     this.categoryFilter.set((event.target as HTMLSelectElement).value as ExpenseCategory | 'ALL');
-    this.page.set(1);
+    this.expensesTable.goTo(1);
   }
 
   updatePropertyFilter(event: Event): void {
     this.propertyFilter.set((event.target as HTMLSelectElement).value);
-    this.page.set(1);
+    this.expensesTable.goTo(1);
   }
 
   updateStartDate(event: Event): void {
     this.startDate.set((event.target as HTMLInputElement).value);
-    this.page.set(1);
+    this.expensesTable.goTo(1);
   }
 
   updateEndDate(event: Event): void {
     this.endDate.set((event.target as HTMLInputElement).value);
-    this.page.set(1);
+    this.expensesTable.goTo(1);
   }
 
   resetFilters(): void {
@@ -165,7 +170,7 @@ export class ExpensesPageComponent {
     this.propertyFilter.set('ALL');
     this.startDate.set('');
     this.endDate.set('');
-    this.page.set(1);
+    this.expensesTable.goTo(1);
     this.isMobileFiltersOpen.set(false);
   }
 
@@ -267,10 +272,10 @@ export class ExpensesPageComponent {
     try {
       if (current) {
         await this.store.updateExpense(current.id, input);
-        this.notice.emit(`La dépense de ${current.propertyReference} a été modifiée.`);
+        this.notice.emit(`La dépense de ${this.expensePropertyLocation(input.propertyId)} a été modifiée.`);
       } else {
         const created = await this.store.addExpense(input);
-        this.notice.emit(`La dépense de ${created.propertyReference} a été enregistrée.`);
+        this.notice.emit(`La dépense de ${this.expensePropertyLocation(created.propertyId)} a été enregistrée.`);
       }
 
       this.isModalOpen.set(false);
@@ -302,7 +307,7 @@ export class ExpensesPageComponent {
     try {
       await this.store.deleteExpense(expense.id);
       this.deletingExpense.set(null);
-      this.notice.emit(`La dépense de ${expense.propertyReference} a été supprimée.`);
+      this.notice.emit(`La dépense de ${this.expensePropertyLocation(expense.propertyId)} a été supprimée.`);
     } catch (error) {
       this.notice.emit(this.apiErrorMessage(error, 'Impossible de supprimer cette dépense.'));
     } finally {
@@ -323,10 +328,6 @@ export class ExpensesPageComponent {
     } finally {
       this.loadingAttachmentId.set(null);
     }
-  }
-
-  setPage(page: number): void {
-    this.page.set(Math.min(Math.max(1, page), this.pageCount()));
   }
 
   categoryLabel(category: ExpenseCategory): string {

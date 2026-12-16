@@ -1,0 +1,55 @@
+<section class="panel whatsapp-panel">
+  <div class="section-heading">
+    <div>
+      <h2>Envoi WhatsApp</h2>
+      <p>Les confirmations d’encaissement sont adressées au locataire.</p>
+    </div>
+    <button type="button" class="secondary-button" [disabled]="loading() || saving()" (click)="refresh()">Actualiser</button>
+  </div>
+
+  @if (settings(); as config) {
+    <label class="whatsapp-toggle">
+      <input #mode type="checkbox" [checked]="config.enabled" [disabled]="saving() || (!config.configured && !config.enabled)"
+        (change)="changeMode(mode)" />
+      Activer les envois réels dans l’application
+    </label>
+    <p role="status">{{ config.enabled ? 'Mode réel actif' : 'Mode simulation actif' }}</p>
+    @if (!config.configured) {
+      <p>La clé de session WasenderAPI doit être configurée sur le serveur pour activer les envois réels.</p>
+    }
+  }
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+  <h3>Historique des 25 derniers messages</h3>
+  @if (loading()) { <p role="status">Chargement…</p> }
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th [appTableSort]="historyTable" sortKey="Date"></th>
+          <th [appTableSort]="historyTable" sortKey="Destinataire"></th>
+          <th [appTableSort]="historyTable" sortKey="Numéro"></th>
+          <th [appTableSort]="historyTable" sortKey="Statut"></th>
+          <th [appTableSort]="historyTable" sortKey="Message"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (message of historyTable.rows(); track message.id) {
+          <tr>
+            <td>{{ formatDate(message.createdAt) }}</td>
+            <td>{{ message.recipientName }}</td>
+            <td>{{ message.phone || '—' }}</td>
+            <td>
+              <strong>{{ labels[message.status] }}</strong>
+              @if (message.detail) { <small>{{ message.detail }}</small> }
+            </td>
+            <td class="whatsapp-text">{{ message.text }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5">Aucun message enregistré.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-table-pagination [table]="historyTable" />
+</section>

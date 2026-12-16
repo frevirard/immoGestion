@@ -5,7 +5,7 @@
       <h2>Annonces de la plateforme</h2>
       <p>Les annonces boostées remontent en priorité dans l’accueil utilisateur.</p>
     </div>
-    <strong>{{ store.adminListings().length }} annonce(s)</strong>
+    <strong [appAnimatedNumber]="store.adminListings().length" suffix=" annonce(s)"></strong>
   </div>
 
   <div class="admin-listing-list">
@@ -15,7 +15,7 @@
           @if (listing.photos?.[0]?.dataUrl) {
             <img [src]="listing.photos[0].dataUrl" [alt]="listing.title" />
           } @else {
-            <span>TH</span>
+            <img class="brand-placeholder" src="togo-habitat-logo.png" alt="" />
           }
         </div>
 

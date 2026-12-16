@@ -1,7 +1,13 @@
-import { Component, computed, EventEmitter, inject, Input, Output, signal } from '@angular/core';
+import { AnimatedNumberComponent } from '../animated-number.component';
+import { TableView, TablePaginationComponent } from '../table-view';
+import { propertyLocation } from '../../property-location';
+import { Component, computed, EventEmitter, inject, Input, Output, signal, viewChild } from '@angular/core';
 import { ImmoStore } from '../../immo-store';
 import { PropertyUnit, RentPaymentStatus } from '../../models';
 import { PropertyDetailComponent } from '../property-detail/property-detail.component';
+import { PropertyFormComponent } from '../property-form/property-form.component';
+import { createPropertyPdf } from '../../property-report';
+import { localRentDate, RENT_PERIODS } from '../../rent-schedule';
 import { LucideIconComponent } from '../lucide-icon.component';
 
 type PropertyFilter = 'ALL' | 'OCCUPIED' | 'AVAILABLE';
@@ -22,15 +28,14 @@ interface PropertyCard {
   recovery: PropertyRecoverySummary;
 }
 
-const PROPERTY_PAGE_SIZE = 8;
-
 @Component({
   selector: 'app-properties-page',
-  imports: [PropertyDetailComponent, LucideIconComponent],
+  imports: [AnimatedNumberComponent, TablePaginationComponent, PropertyDetailComponent, PropertyFormComponent, LucideIconComponent],
   templateUrl: './properties-page.component.html',
   styleUrl: './properties-page.component.scss',
 })
 export class PropertiesPageComponent {
+  readonly propertyLocation = propertyLocation;
   readonly store = inject(ImmoStore);
   readonly filter = signal<PropertyFilter>('ALL');
   readonly recoveryFilter = signal<RecoveryFilter>('ALL');
@@ -39,12 +44,44 @@ export class PropertiesPageComponent {
   readonly endDate = signal('');
   readonly selectedPropertyId = signal<string | null>(null);
   readonly viewMode = signal<PropertyViewMode>('LIST');
-  readonly propertyPage = signal(1);
   readonly filtersOpen = signal(false);
+  readonly propertyForm = viewChild(PropertyFormComponent);
+  readonly canAddProperty = computed(() => this.store.currentUser()?.role === 'ADMIN');
+  readonly downloadingPropertyReport = signal(false);
 
   @Input({ required: true }) selectedMonth = '';
   @Input() noticeMessage = '';
   @Output() readonly notice = new EventEmitter<string>();
+
+  async downloadPropertyReport(property: PropertyUnit): Promise<void> {
+    if (this.downloadingPropertyReport()) return;
+    this.downloadingPropertyReport.set(true);
+    try {
+      const date = localRentDate();
+      const tenant = this.store.getTenantForProperty(property);
+      const occupancy = this.store.occupancyHistoryForProperty(property.id).find(
+        (record) => !record.endedAt && record.tenantId === tenant?.id,
+      );
+      const report = await createPropertyPdf({
+        property,
+        location: propertyLocation(property),
+        composition: this.store.propertyComposition(property),
+        manager: this.store.getManagerName(property.managerId),
+        tenant,
+        entryDate: occupancy?.startedAt ?? tenant?.startDate,
+        periodicity: RENT_PERIODS.find((period) => period.value === occupancy?.rentPeriodicity)?.label ?? 'Mensuelle',
+        history: this.store.rentHistoryForProperty(property.id, date),
+        date,
+      });
+      const location = propertyLocation(property).normalize('NFD')
+        .replace(/\p{Diacritic}/gu, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 65);
+      report.save(`fiche-lot-${location || property.id}-${date}.pdf`);
+    } catch {
+      this.handleNotice('Impossible de télécharger la fiche PDF du lot.');
+    } finally {
+      this.downloadingPropertyReport.set(false);
+    }
+  }
 
   readonly totalPropertyCount = computed(() => this.store.visibleProperties().length);
   readonly occupiedPropertyCount = computed(
@@ -90,26 +127,12 @@ export class PropertiesPageComponent {
     return this.propertyCards().map((card) => card.property);
   });
 
-  readonly totalPropertyPages = computed(() =>
-    Math.max(1, Math.ceil(this.propertyCards().length / PROPERTY_PAGE_SIZE)),
-  );
-
-  readonly currentPropertyPage = computed(() =>
-    Math.min(Math.max(1, this.propertyPage()), this.totalPropertyPages()),
-  );
-
-  readonly paginatedPropertyCards = computed(() => {
-    const start = (this.currentPropertyPage() - 1) * PROPERTY_PAGE_SIZE;
-    return this.propertyCards().slice(start, start + PROPERTY_PAGE_SIZE);
-  });
-
-  readonly visiblePropertyPages = computed(() => {
-    const total = this.totalPropertyPages();
-    const current = this.currentPropertyPage();
-    const end = Math.min(total, Math.max(5, current + 2));
-    const start = Math.max(1, Math.min(current - 2, end - 4));
-
-    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+  readonly propertyRegister = new TableView(() => this.propertyCards(), {
+    'Lot': (row) => this.propertyLocation(row.property),
+    'Gérant': (row) => this.store.getManagerName(row.property.managerId),
+    'Locataire': (row) => this.store.getTenantName(row.property.tenantId),
+    'Loyer': (row) => row.property.rent,
+    'Recouvrement': (row) => row.recovery.remainingAmount,
   });
 
   readonly periodTotals = computed(() => {
@@ -200,20 +223,8 @@ export class PropertiesPageComponent {
     this.viewMode.set('LIST');
   }
 
-  previousPropertyPage(): void {
-    this.propertyPage.update((page) => Math.max(1, page - 1));
-  }
-
-  nextPropertyPage(): void {
-    this.propertyPage.update((page) => Math.min(this.totalPropertyPages(), page + 1));
-  }
-
-  goToPropertyPage(page: number): void {
-    this.propertyPage.set(Math.min(Math.max(1, page), this.totalPropertyPages()));
-  }
-
   resetPropertyPage(): void {
-    this.propertyPage.set(1);
+    this.propertyRegister.goTo(1);
   }
 
   handleNotice(message: string): void {
@@ -320,10 +331,10 @@ export class PropertiesPageComponent {
   }
 
   private recoverySummaryForProperty(property: PropertyUnit): PropertyRecoverySummary {
-    const { startMonth, endMonth } = this.normalizedPeriodMonths();
+    const { startDate, endDate } = this.normalizedPeriodDates();
     const history = this.store
-      .rentHistoryForProperty(property.id, endMonth || currentMonth())
-      .filter((point) => (!startMonth || point.month >= startMonth) && (!endMonth || point.month <= endMonth));
+      .rentHistoryForProperty(property.id, endDate || undefined)
+      .filter((point) => !startDate || point.dueDate >= startDate);
 
     return history.reduce(
       (summary, point) => ({
@@ -352,12 +363,12 @@ export class PropertiesPageComponent {
 
     return this.normalize(
       [
-        property.reference,
         property.category,
         property.address,
         property.district,
+        property.city,
         this.store.getManagerName(property.managerId),
-        this.store.getOwnerName(property.ownerId),
+        this.store.getTenantName(property.tenantId),
       ].join(' '),
     ).includes(query);
   }
@@ -384,14 +395,6 @@ export class PropertiesPageComponent {
     return { startDate, endDate };
   }
 
-  private normalizedPeriodMonths(): { startMonth: string; endMonth: string } {
-    const { startDate, endDate } = this.normalizedPeriodDates();
-    return {
-      startMonth: startDate ? startDate.slice(0, 7) : '',
-      endMonth: endDate ? endDate.slice(0, 7) : '',
-    };
-  }
-
   private normalize(value: string): string {
     return value
       .normalize('NFD')
@@ -399,8 +402,4 @@ export class PropertiesPageComponent {
       .toLowerCase()
       .trim();
   }
-}
-
-function currentMonth(): string {
-  return new Date().toISOString().slice(0, 7);
 }

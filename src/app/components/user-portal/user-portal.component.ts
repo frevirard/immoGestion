@@ -1,5 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { ImmoStore } from '../../immo-store';
 import {
   ListingInput,
@@ -16,7 +19,8 @@ import { ListingFormModalComponent } from '../listing-form-modal/listing-form-mo
 import { LucideIconComponent, type LucideIconName } from '../lucide-icon.component';
 import { ProfilePhotoEditorComponent } from '../profile-photo-editor/profile-photo-editor.component';
 
-type UserPortalPage = 'home' | 'my-listings' | 'messages' | 'account';
+import { portalPaths, UserPortalPage } from '../../navigation-paths';
+import { WorkspaceSwitcherComponent } from '../workspace-switcher.component';
 type TransactionFilter = 'ALL' | ListingTransactionType;
 type PropertyTypeFilter = 'ALL' | ListingPropertyType;
 const LISTING_PAGE_SIZE = 12;
@@ -44,14 +48,17 @@ type MessageConversation = {
     ListingFormModalComponent,
     LucideIconComponent,
     ProfilePhotoEditorComponent,
+    WorkspaceSwitcherComponent,
   ],
   templateUrl: './user-portal.component.html',
   styleUrl: './user-portal.component.scss',
 })
 export class UserPortalComponent {
   readonly store = inject(ImmoStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
-  readonly activePage = signal<UserPortalPage>('home');
+  readonly activePage = signal<UserPortalPage>(this.pageFromRoute());
   readonly notice = signal('');
   readonly isMenuOpen = signal(false);
   readonly isFilterOpen = signal(false);
@@ -100,7 +107,7 @@ export class UserPortalComponent {
   readonly isDeletingAccount = signal(false);
 
   readonly propertyTypes: Array<{ value: PropertyTypeFilter; label: string }> = [
-    { value: 'ALL', label: 'Tous les biens' },
+    { value: 'ALL', label: 'Tous les lots' },
     { value: 'LAND', label: 'Terrain' },
     { value: 'BUILDING', label: 'Immeuble' },
     { value: 'HOUSE', label: 'Maison' },
@@ -271,7 +278,24 @@ export class UserPortalComponent {
       : null;
   });
 
-  setPage(page: UserPortalPage): void {
+  constructor() {
+    if (this.activePage() === 'account') this.loadAccountForm();
+    this.router.events.pipe(filter((event) => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
+      const page = this.pageFromRoute();
+      if (page !== this.activePage()) this.applyPage(page);
+    });
+  }
+
+  setPage(page: UserPortalPage): Promise<boolean> {
+    this.closeMenu();
+    return this.router.navigate([portalPaths[page]], { relativeTo: this.route });
+  }
+
+  private pageFromRoute(): UserPortalPage {
+    return this.route.snapshot.firstChild?.data['page'] ?? 'home';
+  }
+
+  private applyPage(page: UserPortalPage): void {
     const wasOnMessages = this.activePage() === 'messages';
 
     this.activePage.set(page);
@@ -394,14 +418,13 @@ export class UserPortalComponent {
     try {
       if (editingListing) {
         await this.store.updateListing(editingListing.id, input);
-        this.notice.set('Annonce mise à jour.');
       } else {
         await this.store.addListing(input);
-        this.notice.set('Annonce publiée.');
       }
 
       this.closeListingModal();
-      this.activePage.set('my-listings');
+      await this.setPage('my-listings');
+      this.notice.set(editingListing ? 'Annonce mise à jour.' : 'Annonce publiée.');
     } catch {
       this.notice.set('Impossible d’enregistrer cette annonce. Vérifie les informations.');
     } finally {
@@ -540,7 +563,7 @@ export class UserPortalComponent {
     try {
       await this.store.sendListingMessage(listing.id, user.id, body, listing.ownerUserId);
       this.closeConversation();
-      this.activePage.set('messages');
+      await this.setPage('messages');
       this.notice.set('Message envoyé au propriétaire de l’annonce.');
       this.closeContact();
     } catch {
@@ -992,6 +1015,7 @@ export class UserPortalComponent {
 
   logout(): void {
     this.store.logout();
+    void this.router.navigate(['/connexion'], { replaceUrl: true });
   }
 
   private moveSelectedPhoto(direction: number): void {

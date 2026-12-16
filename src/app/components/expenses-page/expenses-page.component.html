@@ -1,33 +1,68 @@
 <section class="expenses-page">
-  <div class="expense-kpis" aria-label="Résumé des dépenses filtrées">
-    <article>
-      <span>Dépenses</span>
-      <strong>{{ totals().count }}</strong>
-    </article>
-    <article>
-      <span>Montant total</span>
-      <strong>{{ formatMoney(totals().amount) }}</strong>
-    </article>
-    <article>
-      <span>Mois en cours</span>
-      <strong>{{ formatMoney(totals().currentMonthAmount) }}</strong>
-    </article>
-    <article>
-      <span>Avec justificatif</span>
-      <strong>{{ totals().withAttachment }}</strong>
-    </article>
-  </div>
+  <dl class="overview-metrics expense-kpis" aria-label="Résumé des dépenses filtrées">
+    <div><dt>Nombre de dépenses</dt><dd [appAnimatedNumber]="totals().count"></dd></div>
+    <div class="metric-positive"><dt>Montant total</dt><dd [appAnimatedNumber]="totals().amount" [currency]="true"></dd></div>
+    <div><dt>Mois en cours</dt><dd [appAnimatedNumber]="totals().currentMonthAmount" [currency]="true"></dd></div>
+    <div><dt>Avec justificatif</dt><dd [appAnimatedNumber]="totals().withAttachment"></dd></div>
+  </dl>
 
   <section class="panel expense-register">
     <header class="expense-toolbar">
-      <div class="expense-intro">
-        <span class="expense-icon" aria-hidden="true">
-          <app-lucide-icon name="receipt-text" />
-        </span>
-        <div>
-          <h2>Suivi des dépenses</h2>
-          <p>Dépenses par bien, gérant, catégorie et période.</p>
-        </div>
+
+      <div
+        id="expense-mobile-filters"
+        class="expense-filters"
+        [class.mobile-open]="isMobileFiltersOpen()"
+        aria-label="Filtres des dépenses"
+      >
+        <label class="expense-search">
+          <span>Recherche</span>
+          <div>
+            <app-lucide-icon name="search" />
+            <input
+              type="search"
+              placeholder="Lot, gérant, catégorie…"
+              [value]="search()"
+              (input)="updateSearch($event)"
+            />
+          </div>
+        </label>
+
+        <label>
+          Catégorie
+          <select [value]="categoryFilter()" (change)="updateCategoryFilter($event)">
+            <option value="ALL">Toutes</option>
+            @for (category of categories; track category.value) {
+              <option [value]="category.value">{{ category.label }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Lot
+          <select [value]="propertyFilter()" (change)="updatePropertyFilter($event)">
+            <option value="ALL">Tous les lots</option>
+            @for (property of store.visibleProperties(); track property.id) {
+              <option [value]="property.id">{{ propertyLocation(property) }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Début
+          <input type="date" [value]="startDate()" (input)="updateStartDate($event)" />
+        </label>
+
+        <label>
+          Fin
+          <input type="date" [value]="endDate()" (input)="updateEndDate($event)" />
+        </label>
+
+        @if (activeFilterCount() > 0) {
+          <button class="ghost-button" type="button" (click)="resetFilters()">Effacer</button>
+        }
+      </div>
+      <div class="expense-actions">
         <button
           class="primary-button expense-add-button"
           type="button"
@@ -54,79 +89,27 @@
           }
         </button>
       </div>
-
-      <div
-        id="expense-mobile-filters"
-        class="expense-filters"
-        [class.mobile-open]="isMobileFiltersOpen()"
-        aria-label="Filtres des dépenses"
-      >
-        <label class="expense-search">
-          <span>Recherche</span>
-          <div>
-            <app-lucide-icon name="search" />
-            <input
-              type="search"
-              placeholder="Bien, gérant, catégorie…"
-              [value]="search()"
-              (input)="updateSearch($event)"
-            />
-          </div>
-        </label>
-
-        <label>
-          Catégorie
-          <select [value]="categoryFilter()" (change)="updateCategoryFilter($event)">
-            <option value="ALL">Toutes</option>
-            @for (category of categories; track category.value) {
-              <option [value]="category.value">{{ category.label }}</option>
-            }
-          </select>
-        </label>
-
-        <label>
-          Bien
-          <select [value]="propertyFilter()" (change)="updatePropertyFilter($event)">
-            <option value="ALL">Tous les biens</option>
-            @for (property of store.visibleProperties(); track property.id) {
-              <option [value]="property.id">{{ property.reference }}</option>
-            }
-          </select>
-        </label>
-
-        <label>
-          Début
-          <input type="date" [value]="startDate()" (input)="updateStartDate($event)" />
-        </label>
-
-        <label>
-          Fin
-          <input type="date" [value]="endDate()" (input)="updateEndDate($event)" />
-        </label>
-
-        <button class="ghost-button" type="button" (click)="resetFilters()">Effacer</button>
-      </div>
     </header>
 
     <div class="table-wrap expense-table">
       <table>
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Bien</th>
-            <th>Gérant</th>
-            <th>Catégorie</th>
-            <th>Montant</th>
-            <th>Justificatif</th>
+            <th [appTableSort]="expensesTable" sortKey="Date"></th>
+            <th [appTableSort]="expensesTable" sortKey="Lot"></th>
+            <th [appTableSort]="expensesTable" sortKey="Gérant"></th>
+            <th [appTableSort]="expensesTable" sortKey="Catégorie"></th>
+            <th [appTableSort]="expensesTable" sortKey="Montant"></th>
+            <th [appTableSort]="expensesTable" sortKey="Justificatif"></th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          @for (expense of pageExpenses(); track expense.id) {
+          @for (expense of expensesTable.rows(); track expense.id) {
             <tr>
               <td>{{ formatDate(expense.expenseDate) }}</td>
               <td>
-                <strong>{{ expense.propertyReference }}</strong>
+                <strong>{{ expensePropertyLocation(expense.propertyId) }}</strong>
                 <small>{{ expense.comment || 'Sans commentaire' }}</small>
               </td>
               <td>{{ expense.managerName }}</td>
@@ -169,12 +152,12 @@
     </div>
 
     <div class="expense-cards">
-      @for (expense of pageExpenses(); track expense.id) {
+      @for (expense of expensesTable.rows(); track expense.id) {
         <article>
           <header>
             <div>
               <span>{{ formatDate(expense.expenseDate) }}</span>
-              <strong>{{ expense.propertyReference }}</strong>
+              <strong>{{ expensePropertyLocation(expense.propertyId) }}</strong>
             </div>
             <strong>{{ formatMoney(expense.amount) }}</strong>
           </header>
@@ -211,13 +194,7 @@
       }
     </div>
 
-    <footer class="pagination-bar">
-      <span>Page {{ page() > pageCount() ? pageCount() : page() }} / {{ pageCount() }} · {{ filteredExpenses().length }} dépense(s)</span>
-      <div>
-        <button class="page-button" type="button" [disabled]="page() <= 1" (click)="setPage(page() - 1)">Précédent</button>
-        <button class="page-button" type="button" [disabled]="page() >= pageCount()" (click)="setPage(page() + 1)">Suivant</button>
-      </div>
-    </footer>
+    <app-table-pagination [table]="expensesTable" />
   </section>
 </section>
 
@@ -228,23 +205,23 @@
         <div>
           <p class="eyebrow">Dépense immobilière</p>
           <h2 id="expense-modal-title">{{ editingExpense() ? 'Modifier la dépense' : 'Ajouter une dépense' }}</h2>
-          <p>Le gérant est automatiquement déterminé à partir du bien sélectionné.</p>
+          <p>Le gérant est automatiquement déterminé à partir du lot sélectionné.</p>
         </div>
         <button class="ghost-button" type="button" (click)="closeModal()">Fermer</button>
       </header>
 
       <form class="form-grid expense-form" [formGroup]="expenseForm" (ngSubmit)="saveExpense()">
         <label>
-          Bien
+          Lot
           <select formControlName="propertyId">
             @for (property of store.visibleProperties(); track property.id) {
-              <option [value]="property.id">{{ property.reference }} · {{ property.district || property.address }}</option>
+              <option [value]="property.id">{{ propertyLocation(property) }}</option>
             }
           </select>
         </label>
 
         <label>
-          Gérant du bien
+          Gérant du lot
           <input [value]="managerNameForSelectedProperty()" readonly />
         </label>
 
@@ -314,7 +291,7 @@
         <div>
           <p class="eyebrow">Confirmation</p>
           <h2>Supprimer cette dépense ?</h2>
-          <p>{{ expense.propertyReference }} · {{ categoryLabel(expense.category) }} · {{ formatMoney(expense.amount) }}</p>
+          <p>{{ expensePropertyLocation(expense.propertyId) }} · {{ categoryLabel(expense.category) }} · {{ formatMoney(expense.amount) }}</p>
         </div>
       </header>
       <p>Cette opération supprimera également le justificatif associé et ne pourra pas être annulée.</p>

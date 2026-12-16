@@ -1,22 +1,19 @@
 @if (selectedProperty(); as property) {
-  <div class="detail-head">
-    <div>
-      <p class="eyebrow">{{ statusLabel(property) }}</p>
-      <h2>{{ property.reference }}</h2>
-      <p>{{ property.category }} · {{ property.address }} · {{ property.district }}</p>
-    </div>
-    <strong>{{ formatMoney(property.rent) }}</strong>
-  </div>
-
-  <div class="micro-info">
-    <span>{{ store.propertyComposition(property) }}</span>
-    <span>{{ store.getManagerName(property.managerId) }}</span>
-    <span>{{ store.getOwnerName(property.ownerId) }}</span>
-  </div>
-
-  @if (isAdmin()) {
-    <div class="assignment-strip">
-      <label>
+  <header class="property-heading">
+    <ng-content select="[propertyBack]" />
+    <h1>{{ propertyLocation(property) }}</h1>
+    <p class="property-composition">
+      @if (property.category !== 'Chambre') {
+        <strong>{{ property.category }}</strong> ·
+      }
+      {{ store.propertyComposition(property) }}
+    </p>
+    <strong class="property-rent">{{ formatMoney(property.rent) }} / mois</strong>
+    <span class="property-occupancy" [class.available]="!isOccupied(property)">
+      {{ statusLabel(property) }}
+    </span>
+    @if (isAdmin()) {
+      <label class="property-manager">
         Gérant
         <select [value]="property.managerId ?? ''" (change)="assignManager(property.id, $event)">
           <option value="">Non attribué</option>
@@ -25,19 +22,13 @@
           }
         </select>
       </label>
-      <label>
-        Locataire
-        <select [value]="property.ownerId ?? ''" (change)="assignOwner(property.id, $event)">
-          <option value="">Non renseigné</option>
-          @for (owner of store.owners(); track owner.id) {
-            <option [value]="owner.id">{{ owner.fullName }}</option>
-          }
-        </select>
-      </label>
-    </div>
-  }
+    } @else {
+      <p class="property-manager">Gérant · <strong>{{ store.getManagerName(property.managerId) }}</strong></p>
+    }
+    <ng-content select="[propertyReport]" />
+  </header>
 
-  <nav class="tabs" aria-label="Dossier du bien">
+  <nav class="tabs" aria-label="Dossier du lot">
     <button
       type="button"
       [class.active]="activeTab() === 'payments'"
@@ -191,7 +182,7 @@
         <div>
           <h3>Échéancier depuis l’entrée</h3>
           <p>
-            Une ligne est générée pour chaque mois passé depuis l’occupation du logement. Les mois
+            Une ligne est générée pour chaque mois passé depuis l’occupation du lot. Les mois
             déjà encaissés ou déduits de la caution sont automatiquement pris en compte.
           </p>
         </div>
@@ -200,42 +191,46 @@
           <dl class="rent-ledger-totals" aria-label="Totaux de l’échéancier">
             <div>
               <dt>Attendu</dt>
-              <dd>{{ formatMoney(totals.expectedAmount) }}</dd>
+              <dd [appAnimatedNumber]="totals.expectedAmount" [currency]="true"></dd>
             </div>
             <div>
               <dt>Encaissé</dt>
-              <dd>{{ formatMoney(totals.paidAmount) }}</dd>
+              <dd [appAnimatedNumber]="totals.paidAmount" [currency]="true"></dd>
             </div>
             <div>
               <dt>Reste</dt>
-              <dd>{{ formatMoney(totals.remainingAmount) }}</dd>
+              <dd [appAnimatedNumber]="totals.remainingAmount" [currency]="true"></dd>
             </div>
           </dl>
         }
       </div>
 
       <div class="table-wrap rent-ledger-table">
-        <table>
+        <table role="table" aria-label="Échéancier des loyers">
           <thead>
             <tr>
-              <th>Mois</th>
-              <th>Locataire</th>
-              <th>Attendu</th>
-              <th>Statut</th>
-              <th>Encaissé</th>
-              <th>Déduit</th>
-              <th>Reste</th>
+              <th [appTableSort]="scheduleTable" sortKey="Mois"></th>
+              <th [appTableSort]="scheduleTable" sortKey="Locataire"></th>
+              <th [appTableSort]="scheduleTable" sortKey="Attendu"></th>
+              <th [appTableSort]="scheduleTable" sortKey="Statut"></th>
+              <th [appTableSort]="scheduleTable" sortKey="Encaissé"></th>
+              <th [appTableSort]="scheduleTable" sortKey="Déduit"></th>
+              <th [appTableSort]="scheduleTable" sortKey="Reste"></th>
               <th>Action</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             @for (
-              payment of selectedRentSchedule();
+              payment of scheduleTable.rows();
               track payment.occupancyId + '-' + payment.month
             ) {
-              <tr>
-                <td>{{ formatMonth(payment.month) }}</td>
-                <td>
+              <tr class="ledger-row" role="row">
+                <td class="ledger-month" role="cell">
+                  <span class="ledger-mobile-label">Échéance</span>
+                  {{ payment.expectedAmount ? formatDate(payment.dueDate) : formatMonth(payment.month) }}
+                </td>
+                <td class="ledger-tenant" role="cell">
+                  <span class="ledger-mobile-label">Locataire</span>
                   <strong>{{ payment.tenantName }}</strong>
                   <small>
                     Entrée {{ formatDate(payment.startedAt) }}
@@ -244,47 +239,49 @@
                     }
                   </small>
                 </td>
-                <td>{{ formatMoney(payment.expectedAmount) }}</td>
-                <td>{{ paymentStatusLabel(payment) }}</td>
-                <td>{{ formatMoney(payment.paidAmount) }}</td>
-                <td>{{ formatMoney(payment.deductionAmount) }}</td>
-                <td>{{ formatMoney(payment.remainingAmount) }}</td>
-                <td>
+                <td role="cell"><span class="ledger-mobile-label">Attendu</span>{{ formatMoney(payment.expectedAmount) }}</td>
+                <td role="cell"><span class="ledger-mobile-label">Statut</span>{{ paymentStatusLabel(payment) }}</td>
+                <td role="cell"><span class="ledger-mobile-label">Encaissé</span>{{ formatMoney(payment.paidAmount) }}</td>
+                <td role="cell"><span class="ledger-mobile-label">Déduit de la caution</span>{{ formatMoney(payment.deductionAmount) }}</td>
+                <td class="ledger-remaining" role="cell">
+                  <span class="ledger-mobile-label">Reste à payer</span>{{ formatMoney(payment.remainingAmount) }}
+                </td>
+                <td class="ledger-action-cell" role="cell">
                   <div class="ledger-actions">
                     @if (canCollectSchedulePoint(property, payment)) {
                       <button
-                        class="icon-action money"
+                        class="icon-action fixed-icon money"
                         type="button"
                         aria-label="Encaisser ce loyer"
                         title="Encaisser"
                         (click)="openCollectionDialog(payment, 'collect')"
                       >
                         <app-lucide-icon name="credit-card" />
-                        <span>Encaisser</span>
+                        <b class="ledger-mobile-label" aria-hidden="true">Encaisser</b>
                       </button>
                     }
                     @if (canEditScheduleCollection(property, payment)) {
                       <button
-                        class="icon-action edit"
+                        class="icon-action fixed-icon edit"
                         type="button"
                         aria-label="Modifier l’encaissement"
                         title="Modifier l’encaissement"
                         (click)="openCollectionDialog(payment, 'edit')"
                       >
                         <app-lucide-icon name="pencil" />
-                        <span>Modifier</span>
+                        <b class="ledger-mobile-label" aria-hidden="true">Modifier</b>
                       </button>
                     }
                     @if (canDeductSchedulePoint(property, payment)) {
                       <button
-                        class="icon-action deposit"
+                        class="icon-action fixed-icon deposit"
                         type="button"
                         aria-label="Déduire ce loyer de la caution"
                         title="Déduire de la caution"
                         (click)="openDeductionDialog(payment)"
                       >
                         <app-lucide-icon name="wallet-cards" />
-                        <span>Déduire</span>
+                        <b class="ledger-mobile-label" aria-hidden="true">Déduire de la caution</b>
                       </button>
                     }
                     @if (
@@ -298,15 +295,16 @@
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="8">
-                  Aucun échéancier disponible : rattache d’abord un locataire au bien.
+              <tr class="ledger-empty" role="row">
+                <td colspan="8" role="cell">
+                  Aucune échéance arrivée à terme.
                 </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+      <app-table-pagination [table]="scheduleTable" />
     </section>
   }
 
@@ -340,14 +338,14 @@
       <div
         class="history-chart"
         role="img"
-        aria-label="Histogramme mensuel des loyers du bien, par locataire et mode de paiement"
+        aria-label="Histogramme mensuel des loyers du lot, par locataire et mode de paiement"
       >
         @for (point of selectedRentHistory(); track point.occupancyId + '-' + point.month) {
           <article class="history-column">
             <div
               class="bar-frame"
               [attr.aria-label]="
-                formatMonth(point.month) + ', ' + point.tenantName + ', ' + historyStatusText(point)
+                formatDate(point.dueDate) + ', ' + point.tenantName + ', ' + historyStatusText(point)
               "
             >
               <span
@@ -368,7 +366,7 @@
             <em>{{ historyStatusText(point) }}</em>
           </article>
         } @empty {
-          <div class="empty-state">Aucun historique de location pour ce bien.</div>
+          <div class="empty-state">Aucun historique de location pour ce lot.</div>
         }
       </div>
     </section>
@@ -382,7 +380,7 @@
           <textarea
             formControlName="body"
             rows="3"
-            placeholder="Observation, incident, travaux, état du bien..."
+            placeholder="Observation, incident, travaux, état du lot..."
           ></textarea>
         </label>
         <label class="file-drop">
@@ -426,7 +424,7 @@
             }
           </article>
         } @empty {
-          <div class="empty-state">Aucun commentaire sur ce bien.</div>
+          <div class="empty-state">Aucun commentaire sur ce lot.</div>
         }
       </div>
     </section>
@@ -479,7 +477,7 @@
           <div>
             <p class="eyebrow">Caution locative</p>
             <h2 id="deduction-dialog-title">Déduire de la caution</h2>
-            <p>{{ formatMonth(point.month) }} · {{ point.tenantName }}</p>
+            <p>{{ formatDate(point.dueDate) }} · {{ point.tenantName }}</p>
           </div>
           <button
             class="icon-action"
@@ -495,8 +493,8 @@
 
         <div class="deduction-summary">
           <div>
-            <span>Mensualité</span>
-            <strong>{{ formatMoney(property.rent) }}</strong>
+            <span>Montant de l’échéance</span>
+            <strong>{{ formatMoney(point.expectedAmount) }}</strong>
           </div>
           <div>
             <span>Reste à encaisser</span>
@@ -563,5 +561,5 @@
     </div>
   }
 } @else {
-  <div class="empty-state">Sélectionne un bien pour ouvrir son dossier.</div>
+  <div class="empty-state">Sélectionne un lot pour ouvrir son dossier.</div>
 }
